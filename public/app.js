@@ -2731,3 +2731,221 @@ async function readComplaintsByTrade(trade) {
 // readUsersFromFirebase()
 // readComplaintsByStatus('Pending')
 // readComplaintsByTrade('Plumber')
+
+// ============ PWA FUNCTIONALITY ============
+
+let deferredPrompt;
+let isAppInstalled = false;
+
+// Register Service Worker
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/service-worker.js')
+            .then(registration => {
+                console.log('Service Worker registered successfully:', registration.scope);
+            })
+            .catch(error => {
+                console.log('Service Worker registration failed:', error);
+            });
+    });
+}
+
+// Check if app is already installed
+window.addEventListener('appinstalled', () => {
+    console.log('PWA installed successfully');
+    isAppInstalled = true;
+    hidePWAInstallButton();
+    showToast('App installed successfully!', 'success');
+});
+
+// Capture install prompt
+window.addEventListener('beforeinstallprompt', (e) => {
+    console.log('PWA install prompt available');
+    e.preventDefault();
+    deferredPrompt = e;
+    showPWAInstallButton();
+});
+
+// Show PWA install button
+function showPWAInstallButton() {
+    const installBtn = document.getElementById('pwa-install-btn');
+    if (installBtn && !isAppInstalled) {
+        installBtn.style.display = 'flex';
+    }
+}
+
+// Hide PWA install button
+function hidePWAInstallButton() {
+    const installBtn = document.getElementById('pwa-install-btn');
+    if (installBtn) {
+        installBtn.style.display = 'none';
+    }
+}
+
+// Install PWA
+async function installPWA() {
+    if (!deferredPrompt) {
+        showToast('App already installed or not available', 'info');
+        return;
+    }
+
+    // Show install prompt
+    deferredPrompt.prompt();
+
+    // Wait for user choice
+    const { outcome } = await deferredPrompt.userChoice;
+    console.log(`User response to install prompt: ${outcome}`);
+
+    if (outcome === 'accepted') {
+        showToast('Installing app...', 'success');
+        hidePWAInstallButton();
+    } else {
+        showToast('Installation cancelled', 'info');
+    }
+
+    // Clear the prompt
+    deferredPrompt = null;
+}
+
+// Check if running as PWA
+function isPWA() {
+    return window.matchMedia('(display-mode: standalone)').matches ||
+           window.navigator.standalone === true;
+}
+
+// Show PWA status on load
+window.addEventListener('load', () => {
+    if (isPWA()) {
+        console.log('Running as PWA');
+        isAppInstalled = true;
+    } else {
+        console.log('Running in browser');
+    }
+});
+
+console.log('PWA functionality loaded');
+
+// ============ LOADING ANIMATIONS & SKELETONS ============
+
+// Show loading overlay
+function showLoadingOverlay(message = 'Loading...') {
+    const overlay = document.createElement('div');
+    overlay.className = 'loading-overlay';
+    overlay.id = 'loading-overlay';
+    overlay.innerHTML = `
+        <div class="loading-content scale-in">
+            <div class="loading-spinner"></div>
+            <p>${message}</p>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+}
+
+// Hide loading overlay
+function hideLoadingOverlay() {
+    const overlay = document.getElementById('loading-overlay');
+    if (overlay) {
+        overlay.style.animation = 'fadeIn 0.3s ease reverse';
+        setTimeout(() => overlay.remove(), 300);
+    }
+}
+
+// Show skeleton loaders for complaints
+function showComplaintsSkeleton(count = 6) {
+    const container = document.getElementById('complaints-container');
+    if (!container) return;
+
+    container.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+        const skeleton = document.createElement('div');
+        skeleton.className = 'skeleton-card fade-in';
+        skeleton.innerHTML = `
+            <div class="skeleton skeleton-title"></div>
+            <div class="skeleton skeleton-text"></div>
+            <div class="skeleton skeleton-text"></div>
+            <div class="skeleton skeleton-text short"></div>
+            <div style="margin-top: 12px;">
+                <div class="skeleton skeleton-badge"></div>
+                <div class="skeleton skeleton-badge"></div>
+            </div>
+        `;
+        container.appendChild(skeleton);
+    }
+}
+
+// Add fade-in animation to elements
+function addFadeInAnimation(element) {
+    if (element) {
+        element.classList.add('fade-in');
+    }
+}
+
+// Add slide-in animation to elements
+function addSlideInAnimation(element) {
+    if (element) {
+        element.classList.add('slide-in');
+    }
+}
+
+// Enhance loadComplaints with skeleton loader
+const originalLoadComplaints = loadComplaints;
+loadComplaints = async function() {
+    // Show skeleton while loading
+    showComplaintsSkeleton();
+    
+    // Call original function
+    await originalLoadComplaints();
+    
+    // Add animations to loaded cards
+    const cards = document.querySelectorAll('.complaint-card');
+    cards.forEach((card, index) => {
+        setTimeout(() => {
+            card.classList.add('fade-in');
+        }, index * 50);
+    });
+};
+
+// Add loading state to buttons
+function setButtonLoading(button, loading = true) {
+    if (!button) return;
+    
+    if (loading) {
+        button.classList.add('loading');
+        button.disabled = true;
+        button.dataset.originalText = button.innerHTML;
+    } else {
+        button.classList.remove('loading');
+        button.disabled = false;
+        if (button.dataset.originalText) {
+            button.innerHTML = button.dataset.originalText;
+        }
+    }
+}
+
+// Smooth scroll to element
+function smoothScrollTo(element) {
+    if (element) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+}
+
+// Add hover lift effect to cards
+function addHoverEffects() {
+    const cards = document.querySelectorAll('.complaint-card, .stat-card, .report-card');
+    cards.forEach(card => {
+        card.classList.add('hover-lift');
+    });
+}
+
+// Initialize animations on page load
+window.addEventListener('load', () => {
+    addHoverEffects();
+    
+    // Add smooth transitions to all interactive elements
+    const buttons = document.querySelectorAll('.btn');
+    buttons.forEach(btn => {
+        btn.classList.add('smooth-transition');
+    });
+});
+
+console.log('Loading animations loaded');

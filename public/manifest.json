@@ -1,0 +1,52 @@
+{
+  "name": "Colony Complaints Management",
+  "short_name": "Colony App",
+  "description": "Complaint Management System for Residential Communities",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#4f46e5",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-256.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-256.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "New Complaint",
+      "short_name": "New",
+      "description": "Add a new complaint",
+      "url": "/?page=new-complaint",
+      "icons": [
+        {
+          "src": "/icon-256.png",
+          "sizes": "256x256"
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "description": "View dashboard",
+      "url": "/",
+      "icons": [
+        {
+          "src": "/icon-256.png",
+          "sizes": "256x256"
+        }
+      ]
+    }
+  ]
+}

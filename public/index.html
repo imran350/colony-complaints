@@ -3,7 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Complaint Management System for Residential Communities">
+    <meta name="theme-color" content="#4f46e5">
     <title>Colony Complaints Management</title>
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.json">
+
+    <!-- Icons -->
+    <link rel="icon" type="image/png" href="/icon-256.png">
+    <link rel="apple-touch-icon" href="/icon-256.png">
+
     <link rel="stylesheet" href="styles.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="icons.css">
@@ -84,6 +94,12 @@
                     <h1 id="page-title">Dashboard</h1>
                 </div>
                 <div class="header-actions">
+                    <!-- PWA Install Button -->
+                    <button class="btn btn-install" id="pwa-install-btn" onclick="installPWA()" title="Install App" style="display: none;">
+                        <i class="fas fa-download"></i>
+                        <span>Install</span>
+                    </button>
+
                     <!-- Online/Offline Status -->
                     <div class="status-indicator" id="online-status" title="Connection Status">
                         <i class="fas fa-circle" id="status-icon"></i>

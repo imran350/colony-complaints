@@ -39,7 +39,8 @@
       "Bash(git push:*)",
       "Bash(start:*)",
       "Bash(powershell -ExecutionPolicy Bypass -File create-desktop-shortcut.ps1)",
-      "Bash(\"D:\\\\Work\\\\claude\\\\colony-complaints\\\\public\\\\styles.css\":*)"
+      "Bash(\"D:\\\\Work\\\\claude\\\\colony-complaints\\\\public\\\\styles.css\":*)",
+      "Bash(\"D:\\\\Work\\\\claude\\\\colony-complaints\\\\public\\\\app.js\":*)"
     ]
   }
 }
