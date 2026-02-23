@@ -2324,3 +2324,237 @@ async function changePassword(event) {
         showToast('Failed to change password. Check your current password.', 'error');
     }
 }
+
+// ============ SYNC & OFFLINE/ONLINE FUNCTIONALITY ============
+
+let isOnline = navigator.onLine;
+let isSyncing = false;
+let syncToastTimeout = null;
+
+// Initialize sync service when page loads
+async function initializeSyncService() {
+    try {
+        // Check if Firebase config is available
+        if (typeof firebaseConfig === 'undefined') {
+            console.warn('Firebase config not found. Sync features disabled.');
+            updateOnlineStatus();
+            return;
+        }
+
+        // Initialize Firebase
+        const initialized = await window.syncService.initialize(firebaseConfig);
+        if (initialized) {
+            console.log('Sync service initialized successfully');
+            showSyncToast('Sync service ready', 'Connected to cloud', 'success');
+        } else {
+            console.warn('Sync service initialization failed');
+        }
+    } catch (error) {
+        console.error('Error initializing sync service:', error);
+    }
+    
+    updateOnlineStatus();
+}
+
+// Update online/offline status indicator
+function updateOnlineStatus() {
+    isOnline = navigator.onLine;
+    const statusIndicator = document.getElementById('online-status');
+    const statusIcon = document.getElementById('status-icon');
+    const statusText = document.getElementById('status-text');
+    const syncBtn = document.getElementById('sync-btn');
+
+    if (isOnline) {
+        statusIndicator.classList.remove('offline');
+        statusIndicator.classList.add('online');
+        statusText.textContent = 'Online';
+        syncBtn.disabled = false;
+    } else {
+        statusIndicator.classList.remove('online');
+        statusIndicator.classList.add('offline');
+        statusText.textContent = 'Offline';
+        syncBtn.disabled = true;
+    }
+
+    // Update sync service status
+    if (window.syncService) {
+        window.syncService.updateOnlineStatus();
+    }
+}
+
+// Manual sync button handler
+async function manualSync() {
+    if (isSyncing || !isOnline) {
+        return;
+    }
+
+    const syncBtn = document.getElementById('sync-btn');
+    const syncIcon = document.getElementById('sync-icon');
+    const syncText = document.getElementById('sync-text');
+
+    try {
+        isSyncing = true;
+        syncBtn.classList.add('syncing');
+        syncBtn.disabled = true;
+        syncText.textContent = 'Syncing...';
+
+        showSyncToast('Syncing...', 'Uploading data to cloud', 'info');
+
+        // Perform full sync
+        const result = await window.syncService.fullSync();
+
+        if (result.success) {
+            syncBtn.classList.remove('syncing');
+            syncBtn.classList.add('success');
+            syncText.textContent = 'Synced!';
+
+            const complaintsCount = result.results.complaintsToCloud?.synced || 0;
+            const usersCount = result.results.usersToCloud?.synced || 0;
+            
+            showSyncToast(
+                'Sync Complete!', 
+                `Synced ${complaintsCount} complaints and ${usersCount} users`, 
+                'success'
+            );
+
+            // Reset button after 2 seconds
+            setTimeout(() => {
+                syncBtn.classList.remove('success');
+                syncText.textContent = 'Sync';
+            }, 2000);
+
+            // Refresh data
+            loadComplaints();
+        } else {
+            throw new Error(result.error || 'Sync failed');
+        }
+    } catch (error) {
+        console.error('Sync error:', error);
+        syncBtn.classList.remove('syncing');
+        syncBtn.classList.add('error');
+        syncText.textContent = 'Error';
+
+        showSyncToast('Sync Failed', error.message || 'Could not sync data', 'error');
+
+        // Reset button after 3 seconds
+        setTimeout(() => {
+            syncBtn.classList.remove('error');
+            syncText.textContent = 'Sync';
+        }, 3000);
+    } finally {
+        isSyncing = false;
+        syncBtn.disabled = false;
+    }
+}
+
+// Show sync toast notification
+function showSyncToast(title, message, type = 'info') {
+    // Remove existing toast
+    const existingToast = document.querySelector('.sync-toast');
+    if (existingToast) {
+        existingToast.remove();
+    }
+
+    // Clear existing timeout
+    if (syncToastTimeout) {
+        clearTimeout(syncToastTimeout);
+    }
+
+    // Create toast
+    const toast = document.createElement('div');
+    toast.className = `sync-toast ${type}`;
+    
+    const icon = type === 'success' ? 'fa-check-circle' : 
+                 type === 'error' ? 'fa-exclamation-circle' : 
+                 'fa-info-circle';
+    
+    toast.innerHTML = `
+        <i class="fas ${icon}"></i>
+        <div class="sync-toast-content">
+            <strong>${title}</strong>
+            <p>${message}</p>
+        </div>
+        <button class="sync-toast-close" onclick="closeSyncToast()">&times;</button>
+    `;
+
+    document.body.appendChild(toast);
+
+    // Auto-remove after 5 seconds
+    syncToastTimeout = setTimeout(() => {
+        closeSyncToast();
+    }, 5000);
+}
+
+// Close sync toast
+function closeSyncToast() {
+    const toast = document.querySelector('.sync-toast');
+    if (toast) {
+        toast.style.animation = 'slideIn 0.3s ease reverse';
+        setTimeout(() => toast.remove(), 300);
+    }
+    if (syncToastTimeout) {
+        clearTimeout(syncToastTimeout);
+    }
+}
+
+// Handle online event
+function handleOnline() {
+    console.log('Connection restored');
+    updateOnlineStatus();
+    showSyncToast('Back Online', 'Connection restored. Syncing data...', 'success');
+    
+    // Auto-sync when coming back online
+    setTimeout(() => {
+        if (window.syncService && !isSyncing) {
+            manualSync();
+        }
+    }, 1000);
+}
+
+// Handle offline event
+function handleOffline() {
+    console.log('Connection lost');
+    updateOnlineStatus();
+    showSyncToast('Offline Mode', 'Working offline. Changes will sync when online.', 'info');
+}
+
+// Handle app close - sync before closing
+function handleBeforeUnload(event) {
+    if (window.syncService && isOnline && !isSyncing) {
+        const status = window.syncService.getStatus();
+        if (status.pendingChanges > 0) {
+            // Trigger sync (non-blocking)
+            window.syncService.fullSync().catch(err => {
+                console.error('Error syncing on close:', err);
+            });
+            
+            // Show warning
+            event.preventDefault();
+            event.returnValue = 'You have unsynced changes. Are you sure you want to close?';
+            return event.returnValue;
+        }
+    }
+}
+
+// Add event listeners for online/offline
+window.addEventListener('online', handleOnline);
+window.addEventListener('offline', handleOffline);
+window.addEventListener('beforeunload', handleBeforeUnload);
+
+// Initialize sync service when authenticated
+const originalCheckAuth = checkAuth;
+checkAuth = async function() {
+    const result = await originalCheckAuth();
+    if (result) {
+        // User is authenticated, initialize sync
+        setTimeout(() => {
+            initializeSyncService();
+        }, 1000);
+    }
+    return result;
+};
+
+// Update initial status
+updateOnlineStatus();
+
+console.log('Sync functionality loaded');

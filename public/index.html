@@ -84,6 +84,18 @@
                     <h1 id="page-title">Dashboard</h1>
                 </div>
                 <div class="header-actions">
+                    <!-- Online/Offline Status -->
+                    <div class="status-indicator" id="online-status" title="Connection Status">
+                        <i class="fas fa-circle" id="status-icon"></i>
+                        <span id="status-text">Online</span>
+                    </div>
+
+                    <!-- Sync Button -->
+                    <button class="btn btn-sync" onclick="manualSync()" id="sync-btn" title="Sync Data">
+                        <i class="fas fa-sync" id="sync-icon"></i>
+                        <span id="sync-text">Sync</span>
+                    </button>
+
                     <button class="btn btn-primary" onclick="showPage('new-complaint')">
                         <i class="fas fa-plus"></i> <span data-key="newComplaint">New Complaint</span>
                     </button>
@@ -654,6 +666,8 @@
         </div>
     </div>
 
+    <script src="firebase-config.js"></script>
+    <script type="module" src="sync.js"></script>
     <script src="app.js"></script>
 </body>
 </html>
