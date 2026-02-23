@@ -667,7 +667,27 @@
     </div>
 
     <script src="firebase-config.js"></script>
-    <script type="module" src="sync.js"></script>
+    <script type="module">
+        // Import Firebase modules
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
+        import { getFirestore, collection, getDocs, addDoc, updateDoc, doc, query, where, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+
+        // Make Firebase available globally
+        window.firebaseModules = {
+            initializeApp,
+            getFirestore,
+            collection,
+            getDocs,
+            addDoc,
+            updateDoc,
+            doc,
+            query,
+            where,
+            serverTimestamp
+        };
+
+        console.log('Firebase modules loaded');
+    </script>
     <script src="app.js"></script>
 </body>
 </html>

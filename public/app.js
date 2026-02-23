@@ -2325,15 +2325,25 @@ async function changePassword(event) {
     }
 }
 
+
 // ============ SYNC & OFFLINE/ONLINE FUNCTIONALITY ============
 
 let isOnline = navigator.onLine;
 let isSyncing = false;
 let syncToastTimeout = null;
+let firebaseApp = null;
+let firestoreDb = null;
 
-// Initialize sync service when page loads
-async function initializeSyncService() {
+// Initialize Firebase when modules are loaded
+async function initializeFirebase() {
     try {
+        // Wait for Firebase modules to load
+        if (!window.firebaseModules) {
+            console.log('Waiting for Firebase modules...');
+            setTimeout(initializeFirebase, 500);
+            return;
+        }
+
         // Check if Firebase config is available
         if (typeof firebaseConfig === 'undefined') {
             console.warn('Firebase config not found. Sync features disabled.');
@@ -2342,17 +2352,18 @@ async function initializeSyncService() {
         }
 
         // Initialize Firebase
-        const initialized = await window.syncService.initialize(firebaseConfig);
-        if (initialized) {
-            console.log('Sync service initialized successfully');
-            showSyncToast('Sync service ready', 'Connected to cloud', 'success');
-        } else {
-            console.warn('Sync service initialization failed');
-        }
+        const { initializeApp, getFirestore } = window.firebaseModules;
+        firebaseApp = initializeApp(firebaseConfig);
+        firestoreDb = getFirestore(firebaseApp);
+
+        console.log('Firebase initialized successfully');
+        showSyncToast('Sync Ready', 'Connected to cloud storage', 'success');
+
     } catch (error) {
-        console.error('Error initializing sync service:', error);
+        console.error('Firebase initialization error:', error);
+        showSyncToast('Sync Error', 'Could not connect to cloud', 'error');
     }
-    
+
     updateOnlineStatus();
 }
 
@@ -2363,6 +2374,11 @@ function updateOnlineStatus() {
     const statusIcon = document.getElementById('status-icon');
     const statusText = document.getElementById('status-text');
     const syncBtn = document.getElementById('sync-btn');
+
+    if (!statusIndicator || !statusText || !syncBtn) {
+        console.log('Status elements not found yet');
+        return;
+    }
 
     if (isOnline) {
         statusIndicator.classList.remove('offline');
@@ -2375,16 +2391,16 @@ function updateOnlineStatus() {
         statusText.textContent = 'Offline';
         syncBtn.disabled = true;
     }
-
-    // Update sync service status
-    if (window.syncService) {
-        window.syncService.updateOnlineStatus();
-    }
 }
 
 // Manual sync button handler
 async function manualSync() {
     if (isSyncing || !isOnline) {
+        return;
+    }
+
+    if (!firestoreDb) {
+        showSyncToast('Sync Error', 'Firebase not initialized', 'error');
         return;
     }
 
@@ -2400,34 +2416,100 @@ async function manualSync() {
 
         showSyncToast('Syncing...', 'Uploading data to cloud', 'info');
 
-        // Perform full sync
-        const result = await window.syncService.fullSync();
+        // Get local data
+        const complaintsResponse = await fetch('/api/complaints');
+        const complaints = await complaintsResponse.json();
 
-        if (result.success) {
-            syncBtn.classList.remove('syncing');
-            syncBtn.classList.add('success');
-            syncText.textContent = 'Synced!';
+        const usersResponse = await fetch('/api/users');
+        const users = await usersResponse.json();
 
-            const complaintsCount = result.results.complaintsToCloud?.synced || 0;
-            const usersCount = result.results.usersToCloud?.synced || 0;
-            
-            showSyncToast(
-                'Sync Complete!', 
-                `Synced ${complaintsCount} complaints and ${usersCount} users`, 
-                'success'
-            );
+        // Sync to Firestore
+        const { collection, addDoc, getDocs, query, where, updateDoc, doc, serverTimestamp } = window.firebaseModules;
 
-            // Reset button after 2 seconds
-            setTimeout(() => {
-                syncBtn.classList.remove('success');
-                syncText.textContent = 'Sync';
-            }, 2000);
+        let syncedComplaints = 0;
+        let syncedUsers = 0;
 
-            // Refresh data
-            loadComplaints();
-        } else {
-            throw new Error(result.error || 'Sync failed');
+        // Sync complaints
+        const complaintsRef = collection(firestoreDb, 'complaints');
+        for (const complaint of complaints) {
+            try {
+                const q = query(complaintsRef, where('localId', '==', complaint.id));
+                const snapshot = await getDocs(q);
+
+                if (snapshot.empty) {
+                    await addDoc(complaintsRef, {
+                        ...complaint,
+                        localId: complaint.id,
+                        syncedAt: serverTimestamp()
+                    });
+                } else {
+                    const docRef = doc(firestoreDb, 'complaints', snapshot.docs[0].id);
+                    await updateDoc(docRef, {
+                        ...complaint,
+                        syncedAt: serverTimestamp()
+                    });
+                }
+                syncedComplaints++;
+            } catch (err) {
+                console.error('Error syncing complaint:', complaint.id, err);
+            }
         }
+
+        // Sync users
+        const usersRef = collection(firestoreDb, 'users');
+        for (const user of users) {
+            try {
+                const q = query(usersRef, where('localId', '==', user.id));
+                const snapshot = await getDocs(q);
+
+                if (snapshot.empty) {
+                    await addDoc(usersRef, {
+                        username: user.username,
+                        full_name: user.full_name,
+                        role: user.role,
+                        is_active: user.is_active,
+                        localId: user.id,
+                        syncedAt: serverTimestamp()
+                    });
+                } else {
+                    const docRef = doc(firestoreDb, 'users', snapshot.docs[0].id);
+                    await updateDoc(docRef, {
+                        username: user.username,
+                        full_name: user.full_name,
+                        role: user.role,
+                        is_active: user.is_active,
+                        syncedAt: serverTimestamp()
+                    });
+                }
+                syncedUsers++;
+            } catch (err) {
+                console.error('Error syncing user:', user.id, err);
+            }
+        }
+
+        // Success
+        syncBtn.classList.remove('syncing');
+        syncBtn.classList.add('success');
+        syncText.textContent = 'Synced!';
+
+        showSyncToast(
+            'Sync Complete!',
+            `Synced ${syncedComplaints} complaints and ${syncedUsers} users`,
+            'success'
+        );
+
+        // Save last sync time
+        localStorage.setItem('lastSyncTime', new Date().toISOString());
+
+        // Reset button after 2 seconds
+        setTimeout(() => {
+            syncBtn.classList.remove('success');
+            syncText.textContent = 'Sync';
+        }, 2000);
+
+        // Refresh data
+        loadComplaints();
+
     } catch (error) {
         console.error('Sync error:', error);
         syncBtn.classList.remove('syncing');
@@ -2436,7 +2518,6 @@ async function manualSync() {
 
         showSyncToast('Sync Failed', error.message || 'Could not sync data', 'error');
 
-        // Reset button after 3 seconds
         setTimeout(() => {
             syncBtn.classList.remove('error');
             syncText.textContent = 'Sync';
@@ -2449,25 +2530,22 @@ async function manualSync() {
 
 // Show sync toast notification
 function showSyncToast(title, message, type = 'info') {
-    // Remove existing toast
     const existingToast = document.querySelector('.sync-toast');
     if (existingToast) {
         existingToast.remove();
     }
 
-    // Clear existing timeout
     if (syncToastTimeout) {
         clearTimeout(syncToastTimeout);
     }
 
-    // Create toast
     const toast = document.createElement('div');
     toast.className = `sync-toast ${type}`;
-    
-    const icon = type === 'success' ? 'fa-check-circle' : 
-                 type === 'error' ? 'fa-exclamation-circle' : 
+
+    const icon = type === 'success' ? 'fa-check-circle' :
+                 type === 'error' ? 'fa-exclamation-circle' :
                  'fa-info-circle';
-    
+
     toast.innerHTML = `
         <i class="fas ${icon}"></i>
         <div class="sync-toast-content">
@@ -2479,7 +2557,6 @@ function showSyncToast(title, message, type = 'info') {
 
     document.body.appendChild(toast);
 
-    // Auto-remove after 5 seconds
     syncToastTimeout = setTimeout(() => {
         closeSyncToast();
     }, 5000);
@@ -2502,10 +2579,9 @@ function handleOnline() {
     console.log('Connection restored');
     updateOnlineStatus();
     showSyncToast('Back Online', 'Connection restored. Syncing data...', 'success');
-    
-    // Auto-sync when coming back online
+
     setTimeout(() => {
-        if (window.syncService && !isSyncing) {
+        if (firestoreDb && !isSyncing) {
             manualSync();
         }
     }, 1000);
@@ -2518,43 +2594,18 @@ function handleOffline() {
     showSyncToast('Offline Mode', 'Working offline. Changes will sync when online.', 'info');
 }
 
-// Handle app close - sync before closing
-function handleBeforeUnload(event) {
-    if (window.syncService && isOnline && !isSyncing) {
-        const status = window.syncService.getStatus();
-        if (status.pendingChanges > 0) {
-            // Trigger sync (non-blocking)
-            window.syncService.fullSync().catch(err => {
-                console.error('Error syncing on close:', err);
-            });
-            
-            // Show warning
-            event.preventDefault();
-            event.returnValue = 'You have unsynced changes. Are you sure you want to close?';
-            return event.returnValue;
-        }
-    }
-}
-
 // Add event listeners for online/offline
 window.addEventListener('online', handleOnline);
 window.addEventListener('offline', handleOffline);
-window.addEventListener('beforeunload', handleBeforeUnload);
 
-// Initialize sync service when authenticated
-const originalCheckAuth = checkAuth;
-checkAuth = async function() {
-    const result = await originalCheckAuth();
-    if (result) {
-        // User is authenticated, initialize sync
-        setTimeout(() => {
-            initializeSyncService();
-        }, 1000);
-    }
-    return result;
-};
+// Initialize when page loads
+window.addEventListener('load', () => {
+    updateOnlineStatus();
 
-// Update initial status
-updateOnlineStatus();
+    // Initialize Firebase after a short delay
+    setTimeout(() => {
+        initializeFirebase();
+    }, 2000);
+});
 
 console.log('Sync functionality loaded');
