@@ -26,6 +26,7 @@ function createWindow() {
         title: 'Colony Complaints Management',
         icon: path.join(__dirname, 'icon-256.png'),
         show: false, // Don't show until loaded
+        backgroundColor: '#f5f5f5',
         webPreferences: {
             nodeIntegration: false,
             contextIsolation: true,
@@ -60,7 +61,7 @@ function waitForServer(callback, retries = 30) {
         return;
     }
 
-    const req = http.get('http://localhost:3000/api/stats', (res) => {
+    const req = http.get('http://localhost:3000/api/auth/me', (res) => {
         if (res.statusCode === 200) {
             console.log('Server is ready!');
             callback();
@@ -74,7 +75,7 @@ function waitForServer(callback, retries = 30) {
         setTimeout(() => waitForServer(callback, retries - 1), 500);
     });
 
-    req.setTimeout(1000, () => {
+    req.setTimeout(2000, () => {
         req.abort();
     });
 }
@@ -87,11 +88,11 @@ app.whenReady().then(async () => {
     // Check if server is already running
     const checkServer = () => {
         return new Promise((resolve) => {
-            const req = http.get('http://localhost:3000/api/stats', (res) => {
+            const req = http.get('http://localhost:3000/api/auth/me', (res) => {
                 resolve(res.statusCode === 200);
             });
             req.on('error', () => resolve(false));
-            req.setTimeout(1000, () => {
+            req.setTimeout(2000, () => {
                 req.abort();
                 resolve(false);
             });

@@ -873,3 +873,6 @@ if (require.main === module) {
         console.log(`Server running on http://localhost:${PORT}`);
     });
 }
+
+// Export for Electron
+module.exports = { startServer, createBackup };
