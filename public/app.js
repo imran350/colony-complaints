@@ -5,6 +5,19 @@ let currentReportData = null;
 let currentLanguage = localStorage.getItem('language') || 'en';
 let currentUser = JSON.parse(localStorage.getItem('user') || 'null');
 
+// ============ PRIORITY BADGE FUNCTION (Must be defined early) ============
+function getPriorityBadge(priority) {
+    const priorityLower = (priority || 'Medium').toLowerCase();
+    const icons = {
+        high: '🔴',
+        medium: '🟡',
+        low: '🟢'
+    };
+    return `<span class="priority-badge priority-${priorityLower}">
+        ${icons[priorityLower] || icons.medium} ${priority || 'Medium'}
+    </span>`;
+}
+
 // Translations
 const translations = {
     en: {
