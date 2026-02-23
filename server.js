@@ -82,6 +82,7 @@ function initializeDatabase() {
         trade_type TEXT NOT NULL,
         complaint_description TEXT NOT NULL,
         status TEXT DEFAULT 'Pending',
+        priority TEXT DEFAULT 'Medium',
         assigned_to TEXT,
         completed_date TEXT,
         remarks TEXT,
@@ -359,15 +360,15 @@ app.get('/api/complaints/:id', (req, res) => {
 
 // Add new complaint
 app.post('/api/complaints', (req, res) => {
-    const { date, resident_name, flat_number, contact_number, trade_type, complaint_description, assigned_to, remarks } = req.body;
+    const { date, resident_name, flat_number, contact_number, trade_type, complaint_description, assigned_to, remarks, priority } = req.body;
     const createdBy = req.session.userId;
 
     const sql = `INSERT INTO complaints (date, resident_name, flat_number, contact_number, trade_type,
-                 complaint_description, assigned_to, remarks, created_by)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+                 complaint_description, assigned_to, remarks, priority, created_by)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
     db.run(sql, [date, resident_name, flat_number, contact_number, trade_type,
-                 complaint_description, assigned_to, remarks, createdBy], function(err) {
+                 complaint_description, assigned_to, remarks, priority || 'Medium', createdBy], function(err) {
         if (err) return res.status(500).json({ error: err.message });
         res.json({ id: this.lastID, message: 'Complaint added successfully' });
     });
@@ -375,7 +376,7 @@ app.post('/api/complaints', (req, res) => {
 
 // Update complaint
 app.put('/api/complaints/:id', (req, res) => {
-    const { status, assigned_to, completed_date, remarks } = req.body;
+    const { status, assigned_to, completed_date, remarks, priority } = req.body;
 
     let sql = 'UPDATE complaints SET ';
     const updates = [];
@@ -400,6 +401,10 @@ app.put('/api/complaints/:id', (req, res) => {
     if (completed_date !== undefined) {
         updates.push('completed_date = ?');
         params.push(completed_date);
+    }
+    if (priority !== undefined) {
+        updates.push('priority = ?');
+        params.push(priority);
     }
 
     sql += updates.join(', ') + ' WHERE id = ?';

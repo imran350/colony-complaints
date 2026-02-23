@@ -921,9 +921,12 @@ function renderComplaintsTable(complaints, searchTerm = '') {
             </div>
 
             <div class="complaint-card-footer">
-                <span class="complaint-status-badge status-${c.status.toLowerCase().replace(/\s/g, '-')}">
-                    ${c.status}
-                </span>
+                <div style="display: flex; gap: 8px;">
+                    <span class="complaint-status-badge status-${c.status.toLowerCase().replace(/\s/g, '-')}">
+                        ${c.status}
+                    </span>
+                    ${getPriorityBadge(c.priority)}
+                </div>
                 <div class="complaint-actions">
                     <button class="btn btn-info btn-sm" onclick="event.stopPropagation(); printSingleSlip(${c.id})" title="Print Slip">
                         <i class="fas fa-print"></i>
@@ -2949,3 +2952,31 @@ window.addEventListener('load', () => {
 });
 
 console.log('Loading animations loaded');
+
+// ============ PRIORITY FUNCTIONALITY ============
+
+// Get priority badge HTML
+function getPriorityBadge(priority) {
+    const priorityLower = (priority || 'Medium').toLowerCase();
+    const icons = {
+        high: '🔴',
+        medium: '🟡',
+        low: '🟢'
+    };
+    
+    return `<span class="priority-badge priority-${priorityLower}">
+        ${icons[priorityLower] || icons.medium} ${priority || 'Medium'}
+    </span>`;
+}
+
+// Get priority color
+function getPriorityColor(priority) {
+    const colors = {
+        high: '#dc2626',
+        medium: '#d97706',
+        low: '#059669'
+    };
+    return colors[(priority || 'Medium').toLowerCase()] || colors.medium;
+}
+
+console.log('Priority functionality loaded');

@@ -2598,3 +2598,81 @@ body.rtl .sidebar.collapsed ~ .main-content {
         opacity: 0.5;
     }
 }
+
+/* ============ PRIORITY BADGES ============ */
+
+.priority-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.priority-high {
+    background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+    color: #dc2626;
+    border: 1px solid #fca5a5;
+}
+
+.priority-medium {
+    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+    color: #d97706;
+    border: 1px solid #fcd34d;
+}
+
+.priority-low {
+    background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+    color: #059669;
+    border: 1px solid #6ee7b7;
+}
+
+/* Dark mode priority badges */
+[data-theme="dark"] .priority-high {
+    background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%);
+    color: #fca5a5;
+    border: 1px solid #dc2626;
+}
+
+[data-theme="dark"] .priority-medium {
+    background: linear-gradient(135deg, #78350f 0%, #92400e 100%);
+    color: #fcd34d;
+    border: 1px solid #d97706;
+}
+
+[data-theme="dark"] .priority-low {
+    background: linear-gradient(135deg, #064e3b 0%, #065f46 100%);
+    color: #6ee7b7;
+    border: 1px solid #059669;
+}
+
+/* Priority icon animation */
+.priority-badge i {
+    animation: priority-pulse 2s ease-in-out infinite;
+}
+
+.priority-high i {
+    animation: priority-urgent 1s ease-in-out infinite;
+}
+
+@keyframes priority-urgent {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.2);
+    }
+}
+
+@keyframes priority-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.7;
+    }
+}
