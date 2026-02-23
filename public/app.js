@@ -986,13 +986,17 @@ async function submitComplaint(event) {
     data.resident_name = 'Resident - ' + data.flat_number;
 
     try {
-        await fetchAPI('/complaints', {
+        const response = await fetchAPI('/complaints', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data)
         });
 
         showToast(getText('success'), 'success');
+
+        // Send notification for new complaint
+        notifyNewComplaint(data);
+
         form.reset();
         document.querySelector('input[name="date"]').value = new Date().toISOString().split('T')[0];
         showPage('dashboard');
@@ -1023,6 +1027,10 @@ async function updateComplaint(event) {
     const form = event.target;
     const data = Object.fromEntries(new FormData(form));
 
+    // Get old status for notification
+    const oldComplaint = await fetchAPI(`/complaints/${currentComplaintId}`);
+    const oldStatus = oldComplaint.status;
+
     try {
         await fetchAPI(`/complaints/${currentComplaintId}`, {
             method: 'PUT',
@@ -1031,6 +1039,12 @@ async function updateComplaint(event) {
         });
 
         showToast('Complaint updated successfully!', 'success');
+
+        // Send notification if status changed
+        if (data.status && data.status !== oldStatus) {
+            notifyStatusUpdate({ id: currentComplaintId, flat_number: oldComplaint.flat_number }, oldStatus, data.status);
+        }
+
         closeModal();
         loadComplaints();
         refreshDashboard();
@@ -2980,3 +2994,101 @@ function getPriorityColor(priority) {
 }
 
 console.log('Priority functionality loaded');
+
+// ============ PUSH NOTIFICATIONS ============
+
+let notificationPermission = 'default';
+
+// Request notification permission
+async function requestNotificationPermission() {
+    if (!('Notification' in window)) {
+        console.log('This browser does not support notifications');
+        return false;
+    }
+
+    if (Notification.permission === 'granted') {
+        notificationPermission = 'granted';
+        return true;
+    }
+
+    if (Notification.permission !== 'denied') {
+        const permission = await Notification.requestPermission();
+        notificationPermission = permission;
+        
+        if (permission === 'granted') {
+            showToast('Notifications enabled!', 'success');
+            return true;
+        } else {
+            showToast('Notifications blocked', 'info');
+            return false;
+        }
+    }
+
+    return false;
+}
+
+// Show notification
+function showNotification(title, options = {}) {
+    if (Notification.permission === 'granted') {
+        const notification = new Notification(title, {
+            icon: '/icon-256.png',
+            badge: '/icon-256.png',
+            vibrate: [200, 100, 200],
+            ...options
+        });
+
+        notification.onclick = function(event) {
+            event.preventDefault();
+            window.focus();
+            if (options.url) {
+                window.location.href = options.url;
+            }
+        };
+
+        return notification;
+    }
+}
+
+// Send notification for new complaint
+function notifyNewComplaint(complaint) {
+    const priorityEmoji = {
+        'High': '🔴',
+        'Medium': '🟡',
+        'Low': '🟢'
+    };
+
+    showNotification('New Complaint Added', {
+        body: `${priorityEmoji[complaint.priority || 'Medium']} ${complaint.trade_type} - ${complaint.flat_number}\n${complaint.complaint_description.substring(0, 100)}...`,
+        tag: 'new-complaint',
+        requireInteraction: complaint.priority === 'High'
+    });
+}
+
+// Send notification for status update
+function notifyStatusUpdate(complaint, oldStatus, newStatus) {
+    const statusEmoji = {
+        'Pending': '⏳',
+        'In Progress': '🔧',
+        'Completed': '✅'
+    };
+
+    showNotification('Complaint Status Updated', {
+        body: `#${complaint.id} - ${complaint.flat_number}\n${statusEmoji[oldStatus]} ${oldStatus} → ${statusEmoji[newStatus]} ${newStatus}`,
+        tag: `status-update-${complaint.id}`
+    });
+}
+
+// Auto-request notification permission on first login
+window.addEventListener('load', () => {
+    setTimeout(() => {
+        if (localStorage.getItem('notificationPromptShown') !== 'true') {
+            requestNotificationPermission().then(granted => {
+                if (granted) {
+                    localStorage.setItem('notificationPromptShown', 'true');
+                }
+            });
+        }
+    }, 3000); // Wait 3 seconds after page load
+});
+
+console.log('Push notifications loaded');
