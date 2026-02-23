@@ -3,6 +3,7 @@ const API_URL = '';
 let currentComplaintId = null;
 let currentReportData = null;
 let currentLanguage = localStorage.getItem('language') || 'en';
+let currentUser = JSON.parse(localStorage.getItem('user') || 'null');
 
 // Translations
 const translations = {
@@ -110,12 +111,150 @@ const translations = {
 
 // ============ INIT ============
 document.addEventListener('DOMContentLoaded', () => {
+    initAuth();
     initTheme();
     initializeDateInputs();
-    loadTrades();
     setupNavigation();
-    refreshDashboard();
     applyLanguage();
+});
+
+// ============ AUTHENTICATION ============
+function initAuth() {
+    const loginForm = document.getElementById('login-form');
+    loginForm.addEventListener('submit', handleLogin);
+
+    // Check if already logged in
+    checkAuthStatus();
+}
+
+async function checkAuthStatus() {
+    try {
+        const response = await fetch('/api/auth/me', {
+            credentials: 'include'
+        });
+        const data = await response.json();
+
+        if (data.authenticated) {
+            showMainApp(data.user);
+        } else {
+            showLoginPage();
+        }
+    } catch (error) {
+        showLoginPage();
+    }
+}
+
+async function handleLogin(e) {
+    e.preventDefault();
+    const username = document.getElementById('login-username').value;
+    const password = document.getElementById('login-password').value;
+    const errorDiv = document.getElementById('login-error');
+
+    try {
+        const response = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ username, password })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            localStorage.setItem('user', JSON.stringify(data.user));
+            showMainApp(data.user);
+        } else {
+            errorDiv.textContent = data.error || 'Login failed';
+        }
+    } catch (error) {
+        errorDiv.textContent = 'Network error. Please try again.';
+    }
+}
+
+async function handleLogout() {
+    try {
+        await fetch('/api/auth/logout', {
+            method: 'POST',
+            credentials: 'include'
+        });
+    } catch (error) {
+        console.error('Logout error:', error);
+    }
+    localStorage.removeItem('user');
+    currentUser = null;
+    showLoginPage();
+}
+
+function showLoginPage() {
+    document.getElementById('login-page').style.display = 'flex';
+    document.getElementById('main-app').style.display = 'none';
+}
+
+function showMainApp(user) {
+    currentUser = user;
+    document.getElementById('login-page').style.display = 'none';
+    document.getElementById('main-app').style.display = 'flex';
+
+    // Show/hide users menu item based on role
+    const usersNavItem = document.getElementById('users-nav-item');
+    if (usersNavItem) {
+        usersNavItem.style.display = user.role === 'admin' ? 'block' : 'none';
+    }
+
+    // Update header with user info
+    updateHeaderWithUser(user);
+
+    // Load initial data
+    loadTrades();
+    refreshDashboard();
+}
+
+function updateHeaderWithUser(user) {
+    // Add user menu to header
+    const headerActions = document.querySelector('.header-actions');
+    let userMenu = document.getElementById('user-menu');
+
+    if (!userMenu) {
+        userMenu = document.createElement('div');
+        userMenu.id = 'user-menu';
+        userMenu.className = 'user-menu';
+        headerActions.insertBefore(userMenu, headerActions.firstChild);
+    }
+
+    userMenu.innerHTML = `
+        <div class="user-dropdown">
+            <button class="btn btn-user" onclick="toggleUserDropdown()">
+                <i class="fas fa-user-circle"></i>
+                <span>${user.fullName}</span>
+                <i class="fas fa-chevron-down"></i>
+            </button>
+            <div class="dropdown-menu" id="user-dropdown-menu">
+                <div class="dropdown-header">
+                    <strong>${user.fullName}</strong>
+                    <small>${user.role === 'admin' ? 'Administrator' : 'Staff'}</small>
+                </div>
+                <div class="dropdown-divider"></div>
+                ${user.role === 'admin' ? '<a href="#" class="dropdown-item" onclick="showUsersPage()"><i class="fas fa-users-cog"></i> Manage Users</a>' : ''}
+                <a href="#" class="dropdown-item" onclick="showChangePasswordModal()"><i class="fas fa-key"></i> Change Password</a>
+                <div class="dropdown-divider"></div>
+                <a href="#" class="dropdown-item text-danger" onclick="handleLogout()"><i class="fas fa-sign-out-alt"></i> Logout</a>
+            </div>
+        </div>
+    `;
+}
+
+function toggleUserDropdown() {
+    const menu = document.getElementById('user-dropdown-menu');
+    menu.classList.toggle('show');
+}
+
+// Close dropdown when clicking outside
+document.addEventListener('click', (e) => {
+    const userMenu = document.getElementById('user-menu');
+    if (userMenu && !userMenu.contains(e.target)) {
+        const menu = document.getElementById('user-dropdown-menu');
+        if (menu) menu.classList.remove('show');
+    }
 });
 
 // ============ DARK MODE ============
@@ -154,8 +293,15 @@ function toggleLanguage() {
 function applyLanguage() {
     const t = translations[currentLanguage];
 
-    // Update button text
-    document.getElementById('lang-text').textContent = currentLanguage === 'en' ? 'اردو' : 'English';
+    // Update button text and icon
+    const langIcon = document.getElementById('lang-icon');
+    if (currentLanguage === 'en') {
+        document.getElementById('lang-text').textContent = 'اردو';
+        if (langIcon) langIcon.className = 'fas fa-moon';
+    } else {
+        document.getElementById('lang-text').textContent = 'English';
+        if (langIcon) langIcon.className = 'fas fa-moon';
+    }
 
     // Update all elements with data-key
     document.querySelectorAll('[data-key]').forEach(el => {
@@ -217,7 +363,8 @@ function showPage(pageName) {
         'dashboard': getText('dashboard'),
         'complaints': getText('allComplaints'),
         'new-complaint': getText('registerNewComplaint'),
-        'reports': getText('reports')
+        'reports': getText('reports'),
+        'users': 'Manage Users'
     };
     document.getElementById('page-title').textContent = titles[pageName] || getText('dashboard');
 
@@ -228,6 +375,15 @@ function showPage(pageName) {
     document.getElementById(`${pageName}-page`).classList.add('active');
 
     // Refresh data based on page
+    if (pageName === 'dashboard') {
+        refreshDashboard();
+    } else if (pageName === 'complaints') {
+        loadComplaints();
+    } else if (pageName === 'reports') {
+        loadReportStats();
+    } else if (pageName === 'users') {
+        loadUsers();
+    }
     if (pageName === 'dashboard') {
         refreshDashboard();
     } else if (pageName === 'complaints') {
@@ -275,6 +431,8 @@ function populateTradeSelects(trades) {
 // ============ DASHBOARD ============
 let tradeChartInstance = null;
 let monthlyChartInstance = null;
+let statusChartInstance = null;
+let weeklyChartInstance = null;
 
 async function refreshDashboard() {
     try {
@@ -453,6 +611,116 @@ function updateQuickStats(complaints) {
     });
     const busiest = Object.entries(tradeCounts).sort((a, b) => b[1] - a[1])[0];
     document.getElementById('busiest-trade').textContent = busiest ? busiest[0] : '-';
+
+    // Completion Rate
+    const total = complaints.length;
+    const completedCount = complaints.filter(c => c.status === 'Completed').length;
+    const completionRate = total > 0 ? Math.round((completedCount / total) * 100) : 0;
+    document.getElementById('completion-rate').textContent = completionRate + '%';
+
+    // Overdue Count
+    const now = new Date();
+    const sevenDaysAgo = new Date(now.getTime() - (7 * 24 * 60 * 60 * 1000));
+    const overdueCount = complaints.filter(c => {
+        if (c.status === 'Completed') return false;
+        const complaintDate = new Date(c.date);
+        return complaintDate < sevenDaysAgo;
+    }).length;
+    document.getElementById('overdue-stat').textContent = overdueCount;
+
+    // Render additional charts
+    renderStatusChart(complaints);
+    renderWeeklyChart(complaints);
+}
+
+// Status Distribution Doughnut Chart
+function renderStatusChart(complaints) {
+    const statusCounts = {
+        'Pending': complaints.filter(c => c.status === 'Pending').length,
+        'In Progress': complaints.filter(c => c.status === 'In Progress').length,
+        'Completed': complaints.filter(c => c.status === 'Completed').length
+    };
+
+    const statusCtx = document.getElementById('statusChart');
+    if (statusCtx) {
+        if (statusChartInstance) statusChartInstance.destroy();
+        statusChartInstance = new Chart(statusCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Pending', 'In Progress', 'Completed'],
+                datasets: [{
+                    data: [statusCounts['Pending'], statusCounts['In Progress'], statusCounts['Completed']],
+                    backgroundColor: ['#f59e0b', '#3b82f6', '#10b981'],
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+    }
+}
+
+// Weekly Activity Line Chart
+function renderWeeklyChart(complaints) {
+    const today = new Date();
+    const last7Days = [];
+    const dayCounts = {};
+
+    // Generate last 7 days
+    for (let i = 6; i >= 0; i--) {
+        const date = new Date(today);
+        date.setDate(today.getDate() - i);
+        const dateStr = date.toISOString().split('T')[0];
+        last7Days.push(dateStr);
+        dayCounts[dateStr] = 0;
+    }
+
+    // Count complaints per day
+    complaints.forEach(c => {
+        if (dayCounts.hasOwnProperty(c.date)) {
+            dayCounts[c.date]++;
+        }
+    });
+
+    const weeklyCtx = document.getElementById('weeklyChart');
+    if (weeklyCtx) {
+        if (weeklyChartInstance) weeklyChartInstance.destroy();
+        weeklyChartInstance = new Chart(weeklyCtx, {
+            type: 'line',
+            data: {
+                labels: last7Days.map(d => {
+                    const date = new Date(d);
+                    return date.toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' });
+                }),
+                datasets: [{
+                    label: 'Complaints',
+                    data: last7Days.map(d => dayCounts[d]),
+                    borderColor: '#8b5cf6',
+                    backgroundColor: 'rgba(139, 92, 246, 0.1)',
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#8b5cf6'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                }
+            }
+        });
+    }
 }
 
 function loadOverdueComplaints(complaints) {
@@ -640,6 +908,11 @@ function renderComplaintsTable(complaints, searchTerm = '') {
                     <span class="complaint-info-label">Assigned:</span>
                     <span class="complaint-info-value">${escapeHtml(c.assigned_to || 'Not Assigned')}</span>
                 </div>
+                <div class="complaint-info-row">
+                    <i class="fas fa-user-circle"></i>
+                    <span class="complaint-info-label">Created by:</span>
+                    <span class="complaint-info-value" style="color: var(--primary); font-weight: 500;">${c.created_by_name || 'System'}</span>
+                </div>
 
                 <div class="complaint-description">
                     <strong><i class="fas fa-file-alt"></i> Description:</strong><br>
@@ -770,6 +1043,12 @@ function closeModal() {
 
 // ============ DELETE COMPLAINT ============
 async function deleteComplaint(id) {
+    // Check if user is admin
+    if (!currentUser || currentUser.role !== 'admin') {
+        showToast('Only admin can delete complaints', 'error');
+        return;
+    }
+
     if (!confirm(getText('deleteConfirm'))) return;
 
     try {
@@ -1855,4 +2134,193 @@ function displayReportModern(title, complaints) {
     reportContent.innerHTML = html;
     reportOutput.classList.remove('hidden');
     reportOutput.scrollIntoView({ behavior: 'smooth' });
+}
+
+// ============ USER MANAGEMENT ============
+async function loadUsers() {
+    try {
+        const users = await fetchAPI('/users');
+        renderUsersTable(users);
+    } catch (error) {
+        showToast('Failed to load users', 'error');
+    }
+}
+
+function renderUsersTable(users) {
+    const tbody = document.getElementById('users-table-body');
+
+    if (users.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 20px;">No users found</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = users.map(user => {
+        const statusBadge = user.is_active ?
+            '<span class="badge badge-completed">Active</span>' :
+            '<span class="badge badge-pending">Inactive</span>';
+
+        const roleBadge = user.role === 'admin' ?
+            '<span class="badge badge-inprogress">Admin</span>' :
+            '<span class="badge" style="background: #e0e7ff; color: #3730a3;">Staff</span>';
+
+        return `
+            <tr>
+                <td>${user.id}</td>
+                <td><strong>${escapeHtml(user.username)}</strong></td>
+                <td>${escapeHtml(user.full_name)}</td>
+                <td>${roleBadge}</td>
+                <td>${statusBadge}</td>
+                <td>${formatDate(user.created_at)}</td>
+                <td>
+                    <button class="btn btn-primary btn-sm" onclick="editUser(${user.id})" title="Edit">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    ${user.id !== currentUser.id ? `
+                    <button class="btn btn-danger btn-sm" onclick="deleteUser(${user.id})" title="Delete">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                    ` : ''}
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function showUsersPage() {
+    showPage('users');
+    loadUsers();
+}
+
+function showAddUserModal() {
+    document.getElementById('user-modal-title').textContent = 'Add New User';
+    document.getElementById('user-form').reset();
+    document.getElementById('user-password').required = true;
+    document.getElementById('user-modal').classList.remove('hidden');
+}
+
+async function editUser(userId) {
+    try {
+        const users = await fetchAPI('/users');
+        const user = users.find(u => u.id === userId);
+
+        if (!user) {
+            showToast('User not found', 'error');
+            return;
+        }
+
+        document.getElementById('user-modal-title').textContent = 'Edit User';
+        const form = document.getElementById('user-form');
+        form.elements['id'].value = user.id;
+        form.elements['username'].value = user.username;
+        form.elements['username'].readOnly = true; // Don't allow username change
+        form.elements['full_name'].value = user.full_name;
+        form.elements['role'].value = user.role;
+        form.elements['is_active'].value = user.is_active;
+        form.elements['password'].value = '';
+        form.elements['password'].required = false;
+
+        document.getElementById('user-modal').classList.remove('hidden');
+    } catch (error) {
+        showToast('Failed to load user details', 'error');
+    }
+}
+
+async function saveUser(event) {
+    event.preventDefault();
+    const form = event.target;
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData);
+    const userId = data.id;
+
+    try {
+        if (userId) {
+            // Update existing user
+            if (!data.password) {
+                delete data.password; // Don't send empty password
+            }
+            await fetchAPI(`/users/${userId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            showToast('User updated successfully!', 'success');
+        } else {
+            // Create new user
+            if (!data.password) {
+                showToast('Password is required for new users', 'error');
+                return;
+            }
+            await fetchAPI('/users', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            showToast('User created successfully!', 'success');
+        }
+
+        closeUserModal();
+        loadUsers();
+    } catch (error) {
+        showToast('Failed to save user', 'error');
+    }
+}
+
+async function deleteUser(userId) {
+    if (!confirm('Are you sure you want to delete this user?')) return;
+
+    try {
+        await fetchAPI(`/users/${userId}`, { method: 'DELETE' });
+        showToast('User deleted successfully!', 'success');
+        loadUsers();
+    } catch (error) {
+        showToast('Failed to delete user', 'error');
+    }
+}
+
+function closeUserModal() {
+    document.getElementById('user-modal').classList.add('hidden');
+    document.getElementById('user-form').reset();
+    document.getElementById('user-form').elements['username'].readOnly = false;
+}
+
+// ============ CHANGE PASSWORD ============
+function showChangePasswordModal() {
+    document.getElementById('change-password-modal').classList.remove('hidden');
+    document.getElementById('change-password-form').reset();
+}
+
+function closeChangePasswordModal() {
+    document.getElementById('change-password-modal').classList.add('hidden');
+    document.getElementById('change-password-form').reset();
+}
+
+async function changePassword(event) {
+    event.preventDefault();
+    const form = event.target;
+    const currentPassword = form.elements['currentPassword'].value;
+    const newPassword = form.elements['newPassword'].value;
+    const confirmPassword = form.elements['confirmPassword'].value;
+
+    if (newPassword !== confirmPassword) {
+        showToast('New passwords do not match', 'error');
+        return;
+    }
+
+    if (newPassword.length < 6) {
+        showToast('Password must be at least 6 characters', 'error');
+        return;
+    }
+
+    try {
+        await fetchAPI('/auth/change-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ currentPassword, newPassword })
+        });
+
+        showToast('Password changed successfully!', 'success');
+        closeChangePasswordModal();
+    } catch (error) {
+        showToast('Failed to change password. Check your current password.', 'error');
+    }
 }
