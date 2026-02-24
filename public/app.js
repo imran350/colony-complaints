@@ -1038,6 +1038,7 @@ async function editComplaint(id) {
         currentComplaintId = id;
 
         const form = document.getElementById('edit-form');
+        form.elements['id'].value = id; // Set the hidden ID field
         form.elements['status'].value = complaint.status;
         form.elements['priority'].value = complaint.priority || 'Medium';
         form.elements['assigned_to'].value = complaint.assigned_to || '';
