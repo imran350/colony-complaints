@@ -6,6 +6,7 @@ const puppeteer = require('puppeteer');
 const fs = require('fs');
 const bcrypt = require('bcrypt');
 const session = require('express-session');
+const FileStore = require('session-file-store')(session);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -21,8 +22,13 @@ app.use(cors({
 }));
 app.use(express.json());
 
-// Session middleware
+// Session middleware with file store
 app.use(session({
+    store: new FileStore({
+        path: path.join(__dirname, 'sessions'),
+        ttl: 86400, // 24 hours in seconds
+        retries: 0
+    }),
     secret: process.env.SESSION_SECRET || 'colony-complaints-secret-key-2026',
     resave: false,
     saveUninitialized: false,

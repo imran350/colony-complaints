@@ -418,7 +418,11 @@ function showPage(pageName) {
 // ============ API CALLS ============
 async function fetchAPI(endpoint, options = {}) {
     try {
-        const response = await fetch(`${API_URL}/api${endpoint}`, options);
+        // Always include credentials for session cookies
+        const response = await fetch(`${API_URL}/api${endpoint}`, {
+            ...options,
+            credentials: 'include'
+        });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return await response.json();
     } catch (error) {

@@ -7,6 +7,9 @@ complaints.db-journal
 *.db
 *.db-journal
 
+# Sessions
+sessions/
+
 # Build outputs
 build-output/
 dist/
