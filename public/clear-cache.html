@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clear Cache - Colony Complaints</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            text-align: center;
+            max-width: 500px;
+        }
+        h1 { color: #333; margin-bottom: 20px; }
+        .status {
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        .success { background: #d1fae5; color: #065f46; }
+        .info { background: #dbeafe; color: #1e40af; }
+        .btn {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 10px;
+        }
+        .btn:hover { background: #4338ca; }
+        .steps {
+            text-align: left;
+            margin: 20px 0;
+            padding: 20px;
+            background: #f9fafb;
+            border-radius: 8px;
+        }
+        .steps li { margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧹 Clear Cache & Fix Issues</h1>
+
+        <div id="status" class="status info">
+            Click the button below to clear all cache and fix issues
+        </div>
+
+        <button class="btn" onclick="clearEverything()">Clear All Cache Now</button>
+
+        <div class="steps">
+            <h3>Manual Steps (if needed):</h3>
+            <ol>
+                <li>Press <strong>Ctrl + Shift + Delete</strong></li>
+                <li>Select "Cached images and files"</li>
+                <li>Click "Clear data"</li>
+                <li>Close all browser tabs</li>
+                <li>Reopen and login</li>
+            </ol>
+        </div>
+
+        <button class="btn" onclick="goToApp()">Go to App</button>
+    </div>
+
+    <script>
+        async function clearEverything() {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = 'status info';
+            statusDiv.innerHTML = '⏳ Clearing cache...';
+
+            try {
+                // Clear service worker caches
+                if ('caches' in window) {
+                    const cacheNames = await caches.keys();
+                    await Promise.all(
+                        cacheNames.map(cacheName => caches.delete(cacheName))
+                    );
+                    console.log('✅ All caches cleared');
+                }
+
+                // Unregister service workers
+                if ('serviceWorker' in navigator) {
+                    const registrations = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(
+                        registrations.map(registration => registration.unregister())
+                    );
+                    console.log('✅ Service workers unregistered');
+                }
+
+                // Clear localStorage
+                localStorage.clear();
+                console.log('✅ LocalStorage cleared');
+
+                // Clear sessionStorage
+                sessionStorage.clear();
+                console.log('✅ SessionStorage cleared');
+
+                statusDiv.className = 'status success';
+                statusDiv.innerHTML = `
+                    ✅ Cache cleared successfully!<br><br>
+                    <strong>Next steps:</strong><br>
+                    1. Close ALL browser tabs<br>
+                    2. Reopen browser<br>
+                    3. Go to http://localhost:3000<br>
+                    4. Login again
+                `;
+
+            } catch (error) {
+                statusDiv.className = 'status info';
+                statusDiv.innerHTML = `
+                    ⚠️ Partial clear completed<br>
+                    Please follow manual steps below
+                `;
+                console.error('Error:', error);
+            }
+        }
+
+        function goToApp() {
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>
