@@ -221,6 +221,12 @@ async function handleLogin(e) {
 
 async function handleLogout() {
     try {
+        // Sync data before logout
+        if (firestoreDb && isOnline && !isSyncing) {
+            showSyncToast('Syncing...', 'Saving data before logout', 'info');
+            await manualSync();
+        }
+
         await fetch('/api/auth/logout', {
             method: 'POST',
             credentials: 'include'
@@ -2654,13 +2660,9 @@ function closeSyncToast() {
 function handleOnline() {
     console.log('Connection restored');
     updateOnlineStatus();
-    showSyncToast('Back Online', 'Connection restored. Syncing data...', 'success');
+    showSyncToast('Back Online', 'Connection restored', 'success');
 
-    setTimeout(() => {
-        if (firestoreDb && !isSyncing) {
-            manualSync();
-        }
-    }, 1000);
+    // Removed automatic sync - user can manually sync using button
 }
 
 // Handle offline event
