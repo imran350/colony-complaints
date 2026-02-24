@@ -1054,6 +1054,9 @@ async function updateComplaint(event) {
     const form = event.target;
     const data = Object.fromEntries(new FormData(form));
 
+    // Debug: Log the data being sent
+    console.log('Updating complaint with data:', data);
+
     // Get old status for notification
     const oldComplaint = await fetchAPI(`/complaints/${currentComplaintId}`);
     const oldStatus = oldComplaint.status;
@@ -1077,6 +1080,7 @@ async function updateComplaint(event) {
         refreshDashboard();
     } catch (error) {
         showToast('Failed to update complaint', 'error');
+        console.error('Update error:', error);
     }
 }
 

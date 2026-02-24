@@ -1,6 +1,6 @@
 {
   "name": "colony-complaints",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "Complaint Management System for Colony/Residential Community",
   "main": "electron-main.js",
   "author": "CityServices",
