@@ -1,9 +1,10 @@
 // Service Worker for PWA - Colony Complaints App
-const CACHE_NAME = 'colony-complaints-v1';
+const CACHE_NAME = 'colony-complaints-v2'; // Increment version to force cache refresh
 const urlsToCache = [
   '/',
   '/index.html',
   '/app.js',
+  '/priority.js',
   '/styles.css',
   '/chart.min.js',
   '/firebase-config.js',
@@ -55,6 +56,28 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // Network-first strategy for JS files to always get latest code
+  const isJsFile = event.request.url.endsWith('.js') && !event.request.url.includes('chart.min.js');
+
+  if (isJsFile) {
+    event.respondWith(
+      fetch(event.request)
+        .then(fetchResponse => {
+          // Update cache with new version
+          caches.open(CACHE_NAME).then(cache => {
+            cache.put(event.request, fetchResponse.clone());
+          });
+          return fetchResponse;
+        })
+        .catch(() => {
+          // Fallback to cache if offline
+          return caches.match(event.request);
+        })
+    );
+    return;
+  }
+
+  // Cache-first strategy for other resources
   event.respondWith(
     caches.match(event.request)
       .then(response => {

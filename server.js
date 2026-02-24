@@ -32,6 +32,24 @@ app.use(session({
         maxAge: 24 * 60 * 60 * 1000 // 24 hours
     }
 }));
+
+// Cache control middleware - prevent aggressive caching of JS files
+app.use((req, res, next) => {
+    if (req.url.endsWith('.js') && !req.url.includes('chart.min.js')) {
+        // No cache for app JS files - always fetch fresh
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+    } else if (req.url.endsWith('.html')) {
+        // No cache for HTML files
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    } else {
+        // Allow caching for other static assets (CSS, images, etc.)
+        res.setHeader('Cache-Control', 'public, max-age=86400'); // 1 day
+    }
+    next();
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Initialize SQLite database
