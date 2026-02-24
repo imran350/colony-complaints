@@ -1,5 +1,5 @@
 // Service Worker for PWA - Colony Complaints App
-const CACHE_NAME = 'colony-complaints-v3'; // Increment version to force cache refresh
+const CACHE_NAME = 'colony-complaints-v4'; // Increment version to force cache refresh
 const urlsToCache = [
   '/',
   '/index.html',
@@ -63,10 +63,14 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(event.request)
         .then(fetchResponse => {
+          // Clone the response before using it
+          const responseToCache = fetchResponse.clone();
+
           // Update cache with new version
           caches.open(CACHE_NAME).then(cache => {
-            cache.put(event.request, fetchResponse.clone());
+            cache.put(event.request, responseToCache);
           });
+
           return fetchResponse;
         })
         .catch(() => {
