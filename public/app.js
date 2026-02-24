@@ -494,8 +494,9 @@ let weeklyChartInstance = null;
 
 async function refreshDashboard() {
     try {
-        const stats = await fetchAPI('/stats');
-        const allComplaints = await fetchAPI('/complaints');
+        // Add timestamp to prevent caching
+        const stats = await fetchAPI(`/stats?_t=${Date.now()}`);
+        const allComplaints = await fetchAPI(`/complaints?_t=${Date.now()}`);
         updateStats(stats);
         loadRecentComplaints();
         renderTradeSummary(stats.trade_breakdown);
