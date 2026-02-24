@@ -2500,63 +2500,27 @@ async function manualSync() {
         showSyncToast('Syncing...', 'Uploading data to cloud', 'info');
 
         // Get local data
-        const complaintsResponse = await fetch('/api/complaints');
+        const complaintsResponse = await fetch('/api/complaints?_t=' + Date.now());
         const complaints = await complaintsResponse.json();
 
-        const usersResponse = await fetch('/api/users');
-        const users = await usersResponse.json();
-
-        // Sync to Firestore
-        const { collection, addDoc, getDocs, query, where, updateDoc, doc, serverTimestamp } = window.firebaseModules;
+        // Sync to Firestore using setDoc (replaces existing, no duplicates)
+        const { doc, setDoc, serverTimestamp } = window.firebaseModules;
 
         let syncedComplaints = 0;
-        let syncedUsers = 0;
 
-        // Sync complaints
-        const complaintsRef = collection(firestoreDb, 'complaints');
+        // Sync complaints - use complaint ID as document ID
         for (const complaint of complaints) {
             try {
-                const q = query(complaintsRef, where('localId', '==', complaint.id));
-                const snapshot = await getDocs(q);
-
-                if (snapshot.empty) {
-                    await addDoc(complaintsRef, {
-                        ...complaint,
-                        localId: complaint.id,
-                        syncedAt: serverTimestamp()
-                    });
-                } else {
-                    const docRef = doc(firestoreDb, 'complaints', snapshot.docs[0].id);
-                    await updateDoc(docRef, {
-                        ...complaint,
-                        syncedAt: serverTimestamp()
-                    });
-                }
+                const docRef = doc(firestoreDb, 'complaints', complaint.id.toString());
+                await setDoc(docRef, {
+                    ...complaint,
+                    syncedAt: serverTimestamp()
+                });
                 syncedComplaints++;
             } catch (err) {
                 console.error('Error syncing complaint:', complaint.id, err);
             }
         }
-
-        // Sync users
-        const usersRef = collection(firestoreDb, 'users');
-        for (const user of users) {
-            try {
-                const q = query(usersRef, where('localId', '==', user.id));
-                const snapshot = await getDocs(q);
-
-                if (snapshot.empty) {
-                    await addDoc(usersRef, {
-                        username: user.username,
-                        full_name: user.full_name,
-                        role: user.role,
-                        is_active: user.is_active,
-                        localId: user.id,
-                        syncedAt: serverTimestamp()
-                    });
-                } else {
-                    const docRef = doc(firestoreDb, 'users', snapshot.docs[0].id);
-                    await updateDoc(docRef, {
                         username: user.username,
                         full_name: user.full_name,
                         role: user.role,
