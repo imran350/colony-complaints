@@ -5,7 +5,7 @@ let currentReportData = null;
 let currentLanguage = localStorage.getItem('language') || 'en';
 let currentUser = JSON.parse(localStorage.getItem('user') || 'null');
 
-// ============ PRIORITY BADGE FUNCTION (Must be defined early) ============
+// ============ PRIORITY FUNCTIONS (Must be defined early) ============
 function getPriorityBadge(priority) {
     const priorityLower = (priority || 'Medium').toLowerCase();
     const icons = {
@@ -16,6 +16,15 @@ function getPriorityBadge(priority) {
     return `<span class="priority-badge priority-${priorityLower}">
         ${icons[priorityLower] || icons.medium} ${priority || 'Medium'}
     </span>`;
+}
+
+function getPriorityColor(priority) {
+    const colors = {
+        high: '#dc2626',
+        medium: '#d97706',
+        low: '#059669'
+    };
+    return colors[(priority || 'Medium').toLowerCase()] || colors.medium;
 }
 
 // Translations
@@ -2980,33 +2989,7 @@ window.addEventListener('load', () => {
 
 console.log('Loading animations loaded');
 
-// ============ PRIORITY FUNCTIONALITY ============
-
-// Get priority badge HTML
-function getPriorityBadge(priority) {
-    const priorityLower = (priority || 'Medium').toLowerCase();
-    const icons = {
-        high: '🔴',
-        medium: '🟡',
-        low: '🟢'
-    };
-    
-    return `<span class="priority-badge priority-${priorityLower}">
-        ${icons[priorityLower] || icons.medium} ${priority || 'Medium'}
-    </span>`;
-}
-
-// Get priority color
-function getPriorityColor(priority) {
-    const colors = {
-        high: '#dc2626',
-        medium: '#d97706',
-        low: '#059669'
-    };
-    return colors[(priority || 'Medium').toLowerCase()] || colors.medium;
-}
-
-console.log('Priority functionality loaded');
+// Priority functionality already defined at top of file
 
 // ============ PUSH NOTIFICATIONS ============
 
