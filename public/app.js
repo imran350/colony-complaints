@@ -850,7 +850,8 @@ function filterByDate(type) {
 
 async function loadComplaints() {
     try {
-        const complaints = await fetchAPI('/complaints');
+        // Add timestamp to prevent caching
+        const complaints = await fetchAPI(`/complaints?_t=${Date.now()}`);
         allComplaints = complaints; // Store for search
         renderComplaintsTable(complaints);
 
