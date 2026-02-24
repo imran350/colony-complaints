@@ -1035,6 +1035,7 @@ async function editComplaint(id) {
 
         const form = document.getElementById('edit-form');
         form.elements['status'].value = complaint.status;
+        form.elements['priority'].value = complaint.priority || 'Medium';
         form.elements['assigned_to'].value = complaint.assigned_to || '';
         form.elements['remarks'].value = complaint.remarks || '';
 
