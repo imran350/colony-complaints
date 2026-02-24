@@ -1,5 +1,5 @@
 // Service Worker for PWA - Colony Complaints App
-const CACHE_NAME = 'colony-complaints-v4'; // Increment version to force cache refresh
+const CACHE_NAME = 'colony-complaints-v5'; // Increment version to force cache refresh
 const urlsToCache = [
   '/',
   '/index.html',
