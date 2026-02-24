@@ -32,9 +32,11 @@ app.use(session({
     secret: process.env.SESSION_SECRET || 'colony-complaints-secret-key-2026',
     resave: false,
     saveUninitialized: false,
+    name: 'colony.sid', // Custom session cookie name
     cookie: {
         secure: false,
         httpOnly: true,
+        sameSite: 'lax', // Important for localhost
         maxAge: 24 * 60 * 60 * 1000 // 24 hours
     }
 }));
