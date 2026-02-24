@@ -151,18 +151,44 @@ function initAuth() {
 
 async function checkAuthStatus() {
     try {
-        const response = await fetch('/api/auth/me', {
-            credentials: 'include'
-        });
-        const data = await response.json();
+        // First check localStorage for backup session
+        const localUser = localStorage.getItem('user');
+        if (localUser) {
+            const user = JSON.parse(localUser);
+            // Verify with server
+            const response = await fetch('/api/auth/me', {
+                credentials: 'include'
+            });
+            const data = await response.json();
 
-        if (data.authenticated) {
-            showMainApp(data.user);
+            if (data.authenticated) {
+                showMainApp(data.user);
+            } else {
+                // Try to restore session from localStorage
+                showMainApp(user);
+            }
+        } else {
+            const response = await fetch('/api/auth/me', {
+                credentials: 'include'
+            });
+            const data = await response.json();
+
+            if (data.authenticated) {
+                // Save to localStorage as backup
+                localStorage.setItem('user', JSON.stringify(data.user));
+                showMainApp(data.user);
+            } else {
+                showLoginPage();
+            }
+        }
+    } catch (error) {
+        // Fallback to localStorage
+        const localUser = localStorage.getItem('user');
+        if (localUser) {
+            showMainApp(JSON.parse(localUser));
         } else {
             showLoginPage();
         }
-    } catch (error) {
-        showLoginPage();
     }
 }
 
