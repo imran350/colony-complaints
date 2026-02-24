@@ -1,0 +1,66 @@
+// Firebase Fresh Sync Script
+// This will clear Firebase and upload fresh data from local database
+
+console.log('=== Firebase Fresh Sync ===');
+console.log('This script will:');
+console.log('1. Clear all complaints from Firebase');
+console.log('2. Upload fresh data from local database');
+console.log('');
+console.log('To use this:');
+console.log('1. Open browser console (F12)');
+console.log('2. Login to the app');
+console.log('3. Copy and paste this code:');
+console.log('');
+console.log('---START CODE---');
+console.log(`
+async function freshFirebaseSync() {
+    if (!firestoreDb) {
+        console.error('Firebase not initialized');
+        return;
+    }
+
+    try {
+        console.log('Step 1: Fetching all complaints from local database...');
+        const response = await fetch('/api/complaints?_t=' + Date.now(), {
+            credentials: 'include'
+        });
+        const localComplaints = await response.json();
+        console.log('Found', localComplaints.length, 'complaints in local database');
+
+        console.log('\\nStep 2: Clearing Firebase...');
+        const { collection, getDocs, deleteDoc, doc } = window.firebaseModules;
+        const complaintsRef = collection(firestoreDb, 'complaints');
+        const snapshot = await getDocs(complaintsRef);
+
+        console.log('Found', snapshot.size, 'documents in Firebase');
+
+        for (const docSnapshot of snapshot.docs) {
+            await deleteDoc(doc(firestoreDb, 'complaints', docSnapshot.id));
+            console.log('Deleted:', docSnapshot.id);
+        }
+
+        console.log('\\nStep 3: Uploading fresh data to Firebase...');
+        const { setDoc } = window.firebaseModules;
+
+        for (const complaint of localComplaints) {
+            const docRef = doc(firestoreDb, 'complaints', complaint.id.toString());
+            await setDoc(docRef, {
+                ...complaint,
+                syncedAt: new Date().toISOString()
+            });
+            console.log('Uploaded complaint #' + complaint.id);
+        }
+
+        console.log('\\n✅ Fresh sync complete!');
+        console.log('Local DB:', localComplaints.length, 'complaints');
+        console.log('Firebase:', localComplaints.length, 'complaints');
+
+    } catch (error) {
+        console.error('Error during fresh sync:', error);
+    }
+}
+
+// Run the sync
+freshFirebaseSync();
+`);
+console.log('---END CODE---');

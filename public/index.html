@@ -18,7 +18,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="icons.css">
     <script src="chart.min.js"></script>
-    <script src="priority.js?v=1.2.1"></script>
+    <script src="priority.js?v=1.2.2"></script>
 </head>
 <body>
     <!-- Login Page -->
@@ -703,7 +703,7 @@
     <script type="module">
         // Import Firebase modules
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
-        import { getFirestore, collection, getDocs, addDoc, updateDoc, doc, query, where, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+        import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, setDoc, doc, query, where, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
 
         // Make Firebase available globally
         window.firebaseModules = {
@@ -713,6 +713,8 @@
             getDocs,
             addDoc,
             updateDoc,
+            deleteDoc,
+            setDoc,
             doc,
             query,
             where,
