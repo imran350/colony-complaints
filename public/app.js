@@ -151,38 +151,45 @@ function initAuth() {
 
 async function checkAuthStatus() {
     try {
-        // First check localStorage for backup session
+        // Auto-login: try to login as admin first
         const localUser = localStorage.getItem('user');
         if (localUser) {
             const user = JSON.parse(localUser);
-            // Verify with server
-            const response = await fetch('/api/auth/me', {
-                credentials: 'include'
-            });
-            const data = await response.json();
+            showMainApp(user);
+            return;
+        }
 
-            if (data.authenticated) {
-                showMainApp(data.user);
-            } else {
-                // Try to restore session from localStorage
-                showMainApp(user);
+        // Auto-login with default admin credentials
+        try {
+            const loginRes = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ username: 'admin', password: 'admin123' })
+            });
+            if (loginRes.ok) {
+                const loginData = await loginRes.json();
+                localStorage.setItem('user', JSON.stringify(loginData.user));
+                showMainApp(loginData.user);
+                return;
             }
+        } catch (e) {
+            // Auto-login failed, continue
+        }
+
+        // Fallback: check existing session
+        const response = await fetch('/api/auth/me', {
+            credentials: 'include'
+        });
+        const data = await response.json();
+
+        if (data.authenticated) {
+            localStorage.setItem('user', JSON.stringify(data.user));
+            showMainApp(data.user);
         } else {
-            const response = await fetch('/api/auth/me', {
-                credentials: 'include'
-            });
-            const data = await response.json();
-
-            if (data.authenticated) {
-                // Save to localStorage as backup
-                localStorage.setItem('user', JSON.stringify(data.user));
-                showMainApp(data.user);
-            } else {
-                showLoginPage();
-            }
+            showLoginPage();
         }
     } catch (error) {
-        // Fallback to localStorage
         const localUser = localStorage.getItem('user');
         if (localUser) {
             showMainApp(JSON.parse(localUser));

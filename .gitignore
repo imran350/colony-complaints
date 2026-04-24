@@ -40,3 +40,6 @@ nul
 # Environment variables
 .env
 .env.local
+
+# Firebase config (contains API keys)
+public/firebase-config.js
