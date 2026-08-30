@@ -45,7 +45,7 @@ function createWindow() {
     });
 
     // Load the app
-    mainWindow.loadURL('http://localhost:3000');
+    mainWindow.loadURL('http://localhost:3001');
 
     // Handle window closed
     mainWindow.on('closed', () => {
@@ -61,7 +61,7 @@ function waitForServer(callback, retries = 30) {
         return;
     }
 
-    const req = http.get('http://localhost:3000/api/auth/me', (res) => {
+    const req = http.get('http://localhost:3001/api/auth/me', (res) => {
         if (res.statusCode === 200) {
             console.log('Server is ready!');
             callback();
@@ -88,7 +88,7 @@ app.whenReady().then(async () => {
     // Check if server is already running
     const checkServer = () => {
         return new Promise((resolve) => {
-            const req = http.get('http://localhost:3000/api/auth/me', (res) => {
+            const req = http.get('http://localhost:3001/api/auth/me', (res) => {
                 resolve(res.statusCode === 200);
             });
             req.on('error', () => resolve(false));

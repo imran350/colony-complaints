@@ -1285,31 +1285,40 @@ body.rtl .table td {
     background: #374151;
     color: #fbbf24;
     font-weight: 600;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
+    border-radius: 50%;
+    border: 2px solid #fbbf24;
+    box-shadow: 0 2px 8px rgba(251, 191, 36, 0.3);
+    transition: all 0.3s ease;
 }
 
 .btn-theme:hover {
     background: #1f2937;
-    transform: scale(1.05);
+    transform: scale(1.1) rotate(15deg);
+    box-shadow: 0 4px 12px rgba(251, 191, 36, 0.5);
 }
 
 .btn-theme i {
-    font-size: 18px;
+    font-size: 20px;
+    transition: all 0.3s ease;
 }
 
 [data-theme="dark"] .btn-theme {
-    background: #fef3c7;
+    background: #1e293b;
     color: #f59e0b;
+    border-color: #f59e0b;
+    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
 }
 
 [data-theme="dark"] .btn-theme:hover {
-    background: #fde68a;
+    background: #334155;
+    transform: scale(1.1) rotate(-15deg);
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.5);
 }
 
 /* Real-time Search Box */
@@ -1357,29 +1366,34 @@ body.rtl .table td {
     background: #374151;
     color: #fbbf24;
     font-weight: 600;
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     margin-right: 10px;
-    border: 2px solid #4b5563;
+    border: 2px solid #fbbf24;
+    box-shadow: 0 2px 6px rgba(251, 191, 36, 0.3);
 }
 
 .btn-theme:hover {
     background: #4b5563;
-    transform: scale(1.05);
+    transform: scale(1.1) rotate(15deg);
+    box-shadow: 0 4px 10px rgba(251, 191, 36, 0.5);
 }
 
 [data-theme="dark"] .btn-theme {
-    background: #fef3c7;
+    background: #1e293b;
     color: #f59e0b;
-    border-color: #fbbf24;
+    border-color: #f59e0b;
+    box-shadow: 0 2px 6px rgba(245, 158, 11, 0.3);
 }
 
 [data-theme="dark"] .btn-theme:hover {
-    background: #fde68a;
+    background: #334155;
+    transform: scale(1.1) rotate(-15deg);
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.5);
 }
 
 /* Responsive */

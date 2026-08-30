@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Complaint Management System for Residential Communities">
-    <meta name="theme-color" content="#4f46e5">
+    <meta name="theme-color" content="#C97F1B">
     <title>Colony Complaints Management</title>
 
     <!-- PWA Manifest -->
@@ -14,9 +14,9 @@
     <link rel="icon" type="image/png" href="/icon-256.png">
     <link rel="apple-touch-icon" href="/icon-256.png">
 
-    <link rel="stylesheet" href="styles.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="icons.css">
+    <link rel="stylesheet" href="styles.css?v=1.4.2">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="icons.css?v=1.1.0">
     <script src="chart.min.js"></script>
     <script src="priority.js?v=1.2.2"></script>
 </head>
@@ -25,7 +25,7 @@
     <div id="login-page" class="login-container">
         <div class="login-box">
             <div class="login-header">
-                <div class="login-logo">🏘️</div>
+                <div class="login-logo">🏢</div>
                 <h1>Colony Complaints</h1>
                 <p>Management System</p>
             </div>
@@ -44,7 +44,7 @@
                 </button>
             </form>
             <div class="login-footer">
-                <p>Default: admin/admin123 or staff/staff123</p>
+                <p>Colony Complaints Management System</p>
             </div>
         </div>
     </div>
@@ -121,7 +121,7 @@
                         <span id="lang-text">اردو</span>
                     </button>
                     <button class="btn btn-theme" onclick="toggleTheme()" id="theme-btn" title="Toggle Dark Mode">
-                        <i class="fas fa-moon" id="theme-icon"></i>
+                        <i class="fas fa-moon" id="theme-icon" style="font-size: 20px; color: #fbbf24;"></i>
                     </button>
                 </div>
             </header>
@@ -187,11 +187,11 @@
 
                 <div class="dashboard-grid">
                     <div class="card" style="grid-column: 1 / -1;">
-                        <div class="card-header" style="background: #fef2f2; border-bottom: 2px solid #ef4444;">
-                            <h3 style="color: #dc2626;">
+                        <div class="card-header card-header-alert">
+                            <h3>
                                 <i class="fas fa-exclamation-triangle"></i> Overdue Complaints (7+ Days Pending)
                             </h3>
-                            <span id="overdue-count" class="badge" style="background: #ef4444; color: white; padding: 4px 12px; border-radius: 12px; font-size: 14px;">0</span>
+                            <span id="overdue-count" class="badge badge-alert-count">0</span>
                         </div>
                         <div class="table-responsive">
                             <table class="table">
@@ -290,7 +290,7 @@
                         </div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon bg-amber" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                        <div class="stat-icon bg-amber" style="background: linear-gradient(135deg, #C97F1B 0%, #A8690F 100%);">
                             <i class="fas fa-exclamation-triangle"></i>
                         </div>
                         <div class="stat-info">
@@ -334,6 +334,17 @@
                         <button class="btn btn-info" onclick="printSelectedComplaints()">
                             <i class="fas fa-print"></i> Print (<span id="selected-count">0</span>)
                         </button>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <select id="bulk-status-select" class="form-select-modern" style="min-width:130px;">
+                                <option value="">Bulk Status...</option>
+                                <option value="Pending">Pending</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Completed">Completed</option>
+                            </select>
+                            <button class="btn btn-success" onclick="bulkUpdateStatus()" title="Update status of selected complaints">
+                                <i class="fas fa-check-double"></i> Apply
+                            </button>
+                        </div>
                     </div>
 
                     <div class="filter-row-bottom">
@@ -350,6 +361,15 @@
                                 <option value="Pending">Pending</option>
                                 <option value="In Progress">In Progress</option>
                                 <option value="Completed">Completed</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label><i class="fas fa-exclamation-circle"></i> Priority</label>
+                            <select id="filter-priority" class="form-select-modern">
+                                <option value="All">All Priority</option>
+                                <option value="High">🔴 High</option>
+                                <option value="Medium">🟡 Medium</option>
+                                <option value="Low">🟢 Low</option>
                             </select>
                         </div>
                         <div class="filter-group">
@@ -407,17 +427,23 @@
                         </div>
                         <div class="form-row">
                             <div class="form-group">
+                                <label>Resident Name</label>
+                                <input type="text" name="resident_name" class="form-input" placeholder="e.g., Muhammad Ali (optional)">
+                            </div>
+                            <div class="form-group">
                                 <label>House/Qtr Number *</label>
                                 <input type="text" name="flat_number" required class="form-input" placeholder="e.g., A-101, Block B-205">
                             </div>
+                        </div>
+                        <div class="form-row">
                             <div class="form-group">
                                 <label>Contact Number</label>
                                 <input type="tel" name="contact_number" class="form-input" placeholder="Enter contact number">
                             </div>
-                        </div>
-                        <div class="form-group">
-                            <label>Assign To</label>
-                            <input type="text" name="assigned_to" class="form-input" placeholder="Worker/Contractor name">
+                            <div class="form-group">
+                                <label>Assign To</label>
+                                <input type="text" name="assigned_to" class="form-input" placeholder="Worker/Contractor name">
+                            </div>
                         </div>
                         <div class="form-group">
                             <label>Complaint Description *</label>
@@ -482,7 +508,7 @@
 
                     <!-- Custom Range Report Card -->
                     <div class="report-card">
-                        <div class="report-card-icon" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                        <div class="report-card-icon" style="background: linear-gradient(135deg, #C97F1B 0%, #A8690F 100%);">
                             <i class="fas fa-calendar-week"></i>
                         </div>
                         <div class="report-card-content">
@@ -543,6 +569,9 @@
                             </button>
                             <button class="btn btn-success" onclick="exportCSV()">
                                 <i class="fas fa-file-csv"></i> Export CSV
+                            </button>
+                            <button class="btn btn-excel" onclick="exportExcel()">
+                                <i class="fas fa-file-excel"></i> Export Excel
                             </button>
                             <button class="btn btn-secondary" onclick="closeReport()">
                                 <i class="fas fa-times"></i> Close
@@ -624,6 +653,16 @@
                     <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
                 </div>
             </form>
+
+            <!-- Complaint History Timeline -->
+            <div class="history-section">
+                <div class="history-header">
+                    <i class="fas fa-history"></i> Change History
+                </div>
+                <div id="complaint-history-list" class="history-list">
+                    <p class="history-loading">Loading history...</p>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -699,6 +738,8 @@
         </div>
     </div>
 
+    <!-- SheetJS for Excel export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="firebase-config.js"></script>
     <script type="module">
         // Import Firebase modules
@@ -723,6 +764,6 @@
 
         console.log('Firebase modules loaded');
     </script>
-    <script src="app.js?v=1.2.1"></script>
+    <script src="app.js?v=1.4.3"></script>
 </body>
 </html>

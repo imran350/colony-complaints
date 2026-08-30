@@ -37,10 +37,11 @@
       "Bash(git branch:*)",
       "Bash(git remote add:*)",
       "Bash(git push:*)",
+      "Bash(PORT=3001 node:*)",
       "Bash(start:*)",
+      "Bash(rm:*)",
+      "Bash(npx electron:*)",
       "Bash(powershell -ExecutionPolicy Bypass -File create-desktop-shortcut.ps1)",
-      "Bash(\"D:\\\\Work\\\\claude\\\\colony-complaints\\\\public\\\\styles.css\":*)",
-      "Bash(\"D:\\\\Work\\\\claude\\\\colony-complaints\\\\public\\\\app.js\":*)",
       "Bash(cat:*)",
       "Bash(git pull:*)",
       "Bash(git merge:*)"
