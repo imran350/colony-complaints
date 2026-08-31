@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "colony-complaints",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["start"],
+      "port": 3001
+    },
+    {
+      "name": "typing-practice",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "5500", "-d", "C:/Users/malik/OneDrive/typing-practice"],
+      "port": 5500
+    }
+  ]
+}
