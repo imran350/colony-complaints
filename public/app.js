@@ -18,6 +18,24 @@ function getPriorityBadge(priority) {
     </span>`;
 }
 
+// ============ WHATSAPP & COPY HELPERS ============
+function getWhatsAppLink(number) {
+    let digits = String(number).replace(/\D/g, '');
+    // Pakistan format: 03001234567 -> 923001234567
+    if (digits.startsWith('0')) digits = '92' + digits.substring(1);
+    else if (digits.length === 10 && digits.startsWith('3')) digits = '92' + digits;
+    return `https://wa.me/${digits}`;
+}
+
+function copyComplaintId(id) {
+    const idText = '#' + String(id).padStart(4, '0');
+    navigator.clipboard.writeText(idText).then(() => {
+        showToast(`Complaint ID ${idText} copied!`, 'success');
+    }).catch(() => {
+        showToast('Failed to copy', 'error');
+    });
+}
+
 function getPriorityColor(priority) {
     const colors = {
         high: '#dc2626',
@@ -151,33 +169,7 @@ function initAuth() {
 
 async function checkAuthStatus() {
     try {
-        // Auto-login: try to login as admin first
-        const localUser = localStorage.getItem('user');
-        if (localUser) {
-            const user = JSON.parse(localUser);
-            showMainApp(user);
-            return;
-        }
-
-        // Auto-login with default admin credentials
-        try {
-            const loginRes = await fetch('/api/auth/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({ username: 'admin', password: 'admin123' })
-            });
-            if (loginRes.ok) {
-                const loginData = await loginRes.json();
-                localStorage.setItem('user', JSON.stringify(loginData.user));
-                showMainApp(loginData.user);
-                return;
-            }
-        } catch (e) {
-            // Auto-login failed, continue
-        }
-
-        // Fallback: check existing session
+        // Check server session first
         const response = await fetch('/api/auth/me', {
             credentials: 'include'
         });
@@ -187,9 +179,12 @@ async function checkAuthStatus() {
             localStorage.setItem('user', JSON.stringify(data.user));
             showMainApp(data.user);
         } else {
+            // Session expired — clear stale localStorage and show login
+            localStorage.removeItem('user');
             showLoginPage();
         }
     } catch (error) {
+        // Network error — fallback to localStorage if available
         const localUser = localStorage.getItem('user');
         if (localUser) {
             showMainApp(JSON.parse(localUser));
@@ -205,6 +200,8 @@ async function handleLogin(e) {
     const password = document.getElementById('login-password').value;
     const errorDiv = document.getElementById('login-error');
 
+    console.log('Login attempt:', { username });
+
     try {
         const response = await fetch('/api/auth/login', {
             method: 'POST',
@@ -213,15 +210,21 @@ async function handleLogin(e) {
             body: JSON.stringify({ username, password })
         });
 
+        console.log('Login response status:', response.status);
+
         const data = await response.json();
+        console.log('Login response data:', data);
 
         if (response.ok) {
+            console.log('Login successful, storing user:', data.user);
             localStorage.setItem('user', JSON.stringify(data.user));
             showMainApp(data.user);
         } else {
+            console.log('Login failed:', data.error);
             errorDiv.textContent = data.error || 'Login failed';
         }
     } catch (error) {
+        console.error('Login error:', error);
         errorDiv.textContent = 'Network error. Please try again.';
     }
 }
@@ -252,9 +255,11 @@ function showLoginPage() {
 }
 
 function showMainApp(user) {
+    console.log('showMainApp called with user:', user);
     currentUser = user;
     document.getElementById('login-page').style.display = 'none';
     document.getElementById('main-app').style.display = 'flex';
+    console.log('Main app displayed');
 
     // Show/hide users menu item based on role
     const usersNavItem = document.getElementById('users-nav-item');
@@ -338,9 +343,11 @@ function applyTheme() {
     if (currentTheme === 'dark') {
         body.setAttribute('data-theme', 'dark');
         themeIcon.className = 'fas fa-sun';
+        themeIcon.style.color = '#f59e0b';
     } else {
         body.removeAttribute('data-theme');
         themeIcon.className = 'fas fa-moon';
+        themeIcon.style.color = '#fbbf24';
     }
 }
 
@@ -445,13 +452,6 @@ function showPage(pageName) {
     } else if (pageName === 'users') {
         loadUsers();
     }
-    if (pageName === 'dashboard') {
-        refreshDashboard();
-    } else if (pageName === 'complaints') {
-        loadComplaints();
-    } else if (pageName === 'reports') {
-        loadReportStats();
-    }
 }
 
 // ============ API CALLS ============
@@ -527,7 +527,10 @@ function updateStats(stats) {
 
 async function loadRecentComplaints() {
     try {
-        const complaints = await fetchAPI('/complaints?limit=5');
+        // NOTE: limit param dene par server `{complaints, total, limit, offset}`
+        // deta hai, plain array nahi — dono shakleein handle karo.
+        const res = await fetchAPI('/complaints?limit=5');
+        const complaints = Array.isArray(res) ? res : (res.complaints || []);
         const tbody = document.getElementById('recent-complaints');
         tbody.innerHTML = complaints.slice(0, 5).map(c => `
             <tr>
@@ -838,35 +841,14 @@ function updateNotificationBadge(pendingCount) {
 }
 
 // ============ REAL-TIME SEARCH ============
+// Debounced: delegates to server-side search via applyFilters() so results
+// come from the FULL dataset, not just the currently-loaded page (pagination-safe).
+let searchDebounceTimer = null;
 function realTimeSearch() {
-    const searchTerm = document.getElementById('search-input').value.toLowerCase().trim();
-    const countEl = document.getElementById('search-results-count');
-
-    if (!searchTerm) {
-        loadComplaints();
-        if (countEl) countEl.textContent = '';
-        return;
-    }
-
-    // Get current filtered complaints
-    const checkboxes = document.querySelectorAll('.complaint-checkbox');
-    const visibleIds = Array.from(checkboxes).map(cb => parseInt(cb.value));
-    const currentComplaints = allComplaints.filter(c => visibleIds.includes(c.id));
-
-    const filtered = currentComplaints.filter(c => {
-        return (
-            c.flat_number?.toLowerCase().includes(searchTerm) ||
-            c.contact_number?.toLowerCase().includes(searchTerm) ||
-            c.trade_type?.toLowerCase().includes(searchTerm) ||
-            c.status?.toLowerCase().includes(searchTerm) ||
-            c.complaint_description?.toLowerCase().includes(searchTerm) ||
-            c.assigned_to?.toLowerCase().includes(searchTerm) ||
-            String(c.id).includes(searchTerm)
-        );
-    });
-
-    renderComplaintsTable(filtered, searchTerm);
-    if (countEl) countEl.textContent = `${filtered.length} found`;
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+        applyFilters(1);
+    }, 300);
 }
 
 // Store all complaints for search
@@ -890,17 +872,11 @@ function filterByDate(type) {
 
 async function loadComplaints() {
     try {
-        // Add timestamp to prevent caching
-        const complaints = await fetchAPI(`/complaints?_t=${Date.now()}`);
-        allComplaints = complaints; // Store for search
-        renderComplaintsTable(complaints);
-
-        // Apply pending status filter if set
+        // Apply pending status filter (from dashboard cards) to inputs first
         if (pendingFilterStatus) {
             document.getElementById('filter-status').value = pendingFilterStatus;
             document.getElementById('filter-start-date').value = '';
             document.getElementById('filter-end-date').value = '';
-            applyFilters();
             pendingFilterStatus = null;
         }
         // Apply pending date filter if set
@@ -919,9 +895,10 @@ async function loadComplaints() {
                 document.getElementById('filter-start-date').value = '';
                 document.getElementById('filter-end-date').value = '';
             }
-            applyFilters();
             pendingDateFilter = null;
         }
+
+        await applyFilters(1); // single paginated fetch handles everything
     } catch (error) {
         console.error('Failed to load complaints');
     }
@@ -948,7 +925,13 @@ function renderComplaintsTable(complaints, searchTerm = '') {
 
             <div class="complaint-card-header">
                 <div>
-                    <div class="complaint-id">#${String(c.id).padStart(4, '0')}</div>
+                    <div class="complaint-id" style="display:flex; align-items:center; gap:6px;">
+                        #${String(c.id).padStart(4, '0')}
+                        <button class="btn-copy-id" onclick="event.stopPropagation(); copyComplaintId(${c.id})" title="Copy ID"
+                            style="background:none; border:none; cursor:pointer; color:var(--text-secondary,#888); font-size:12px; padding:2px;">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
                     <div class="complaint-date">
                         <i class="fas fa-calendar"></i> ${formatDate(c.date)}
                         ${isOverdue ? `<span style="color: var(--danger); font-weight: 600; margin-left: 8px;">⚠ ${daysPending} days</span>` : ''}
@@ -961,6 +944,11 @@ function renderComplaintsTable(complaints, searchTerm = '') {
 
             <div class="complaint-card-body">
                 <div class="complaint-info-row">
+                    <i class="fas fa-user-circle"></i>
+                    <span class="complaint-info-label">Resident:</span>
+                    <span class="complaint-info-value" style="font-weight:600;">${escapeHtml(c.resident_name || 'N/A')}</span>
+                </div>
+                <div class="complaint-info-row">
                     <i class="fas fa-home"></i>
                     <span class="complaint-info-label">House/Qtr:</span>
                     <span class="complaint-info-value">${escapeHtml(c.flat_number)}</span>
@@ -968,7 +956,13 @@ function renderComplaintsTable(complaints, searchTerm = '') {
                 <div class="complaint-info-row">
                     <i class="fas fa-phone"></i>
                     <span class="complaint-info-label">Contact:</span>
-                    <span class="complaint-info-value">${escapeHtml(c.contact_number || 'N/A')}</span>
+                    <span class="complaint-info-value">${c.contact_number ? `
+                        ${escapeHtml(c.contact_number)}
+                        <a href="${getWhatsAppLink(c.contact_number)}" target="_blank" rel="noopener"
+                           onclick="event.stopPropagation()" title="Open WhatsApp"
+                           style="color:#25D366; margin-left:6px; font-size:15px;">
+                            <i class="fab fa-whatsapp"></i>
+                        </a>` : 'N/A'}</span>
                 </div>
                 <div class="complaint-info-row">
                     <i class="fas fa-user"></i>
@@ -1012,34 +1006,99 @@ function renderComplaintsTable(complaints, searchTerm = '') {
     updateSelectedCount();
 }
 
-async function applyFilters() {
+// ============ PAGINATION STATE ============
+let currentPage = 1;
+const PAGE_SIZE = 50;
+let totalComplaints = 0;
+
+async function applyFilters(page = 1) {
     const search = document.getElementById('search-input').value;
     const trade = document.getElementById('filter-trade').value;
     const status = document.getElementById('filter-status').value;
+    const priority = document.getElementById('filter-priority')?.value || 'All';
     const startDate = document.getElementById('filter-start-date').value;
     const endDate = document.getElementById('filter-end-date').value;
 
-    let query = '/complaints?';
+    currentPage = page;
+    const offset = (page - 1) * PAGE_SIZE;
+
+    let query = `/complaints?_t=${Date.now()}&limit=${PAGE_SIZE}&offset=${offset}&`;
     if (search) query += `search=${encodeURIComponent(search)}&`;
     if (trade !== 'All') query += `trade=${encodeURIComponent(trade)}&`;
     if (status !== 'All') query += `status=${encodeURIComponent(status)}&`;
+    if (priority !== 'All') query += `priority=${encodeURIComponent(priority)}&`;
     if (startDate) query += `startDate=${startDate}&`;
     if (endDate) query += `endDate=${endDate}&`;
 
     try {
-        const complaints = await fetchAPI(query);
+        const result = await fetchAPI(query);
+        const complaints = result.complaints || result; // paginated or plain array
+        totalComplaints = result.total !== undefined ? result.total : complaints.length;
+        allComplaints = complaints;
+
         renderComplaintsTable(complaints);
+        renderPagination();
+
+        const countEl = document.getElementById('search-results-count');
+        if (countEl && (trade !== 'All' || status !== 'All' || priority !== 'All' || startDate || endDate || search)) {
+            countEl.textContent = `${totalComplaints} found`;
+        } else if (countEl) {
+            countEl.textContent = '';
+        }
     } catch (error) {
         console.error('Failed to filter complaints');
     }
+}
+
+function renderPagination() {
+    let container = document.getElementById('pagination-controls');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'pagination-controls';
+        container.style.cssText = 'display:flex; justify-content:center; align-items:center; gap:10px; margin:20px 0; flex-wrap:wrap;';
+        const grid = document.getElementById('complaints-grid');
+        grid.parentNode.insertBefore(container, grid.nextSibling);
+    }
+
+    const totalPages = Math.ceil(totalComplaints / PAGE_SIZE);
+    if (totalPages <= 1) {
+        container.innerHTML = totalComplaints > 0
+            ? `<span style="color:var(--text-secondary,#666); font-size:13px;">Total: ${totalComplaints} complaints</span>`
+            : '';
+        return;
+    }
+
+    const start = (currentPage - 1) * PAGE_SIZE + 1;
+    const end = Math.min(currentPage * PAGE_SIZE, totalComplaints);
+
+    container.innerHTML = `
+        <button class="btn btn-secondary btn-sm" onclick="applyFilters(1)" ${currentPage === 1 ? 'disabled' : ''}>
+            <i class="fas fa-angle-double-left"></i>
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="applyFilters(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>
+            <i class="fas fa-angle-left"></i> Prev
+        </button>
+        <span style="font-size:13px; color:var(--text-secondary,#666);">
+            ${start}-${end} of ${totalComplaints} &nbsp;|&nbsp; Page ${currentPage}/${totalPages}
+        </span>
+        <button class="btn btn-secondary btn-sm" onclick="applyFilters(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>
+            Next <i class="fas fa-angle-right"></i>
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="applyFilters(${totalPages})" ${currentPage === totalPages ? 'disabled' : ''}>
+            <i class="fas fa-angle-double-right"></i>
+        </button>
+    `;
 }
 
 function resetFilters() {
     document.getElementById('search-input').value = '';
     document.getElementById('filter-trade').value = 'All';
     document.getElementById('filter-status').value = 'All';
+    if (document.getElementById('filter-priority')) document.getElementById('filter-priority').value = 'All';
     document.getElementById('filter-start-date').value = '';
     document.getElementById('filter-end-date').value = '';
+    const countEl = document.getElementById('search-results-count');
+    if (countEl) countEl.textContent = '';
     loadComplaints();
 }
 
@@ -1049,17 +1108,31 @@ async function submitComplaint(event) {
     const form = event.target;
     const data = Object.fromEntries(new FormData(form));
 
-    // Use flat_number as resident_name for database compatibility
-    data.resident_name = 'Resident - ' + data.flat_number;
+    // Client-side validation (resident name is optional)
+    if (!data.flat_number || data.flat_number.trim().length < 1) {
+        showToast('Please enter house/quarter number', 'error');
+        form.elements['flat_number'].focus();
+        return;
+    }
+    if (!data.complaint_description || data.complaint_description.trim().length < 10) {
+        showToast('Please describe the complaint in at least 10 characters', 'error');
+        form.elements['complaint_description'].focus();
+        return;
+    }
+
+    // Trim inputs
+    data.resident_name = data.resident_name.trim();
+    data.flat_number = data.flat_number.trim();
+    data.complaint_description = data.complaint_description.trim();
 
     try {
-        const response = await fetchAPI('/complaints', {
+        await fetchAPI('/complaints', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data)
         });
 
-        showToast(getText('success'), 'success');
+        showToast('Complaint registered successfully!', 'success');
 
         // Send notification for new complaint
         notifyNewComplaint(data);
@@ -1068,7 +1141,7 @@ async function submitComplaint(event) {
         document.querySelector('input[name="date"]').value = new Date().toISOString().split('T')[0];
         showPage('dashboard');
     } catch (error) {
-        showToast(getText('error'), 'error');
+        showToast('Failed to save complaint. Please try again.', 'error');
     }
 }
 
@@ -1079,15 +1152,75 @@ async function editComplaint(id) {
         currentComplaintId = id;
 
         const form = document.getElementById('edit-form');
-        form.elements['id'].value = id; // Set the hidden ID field
+        form.elements['id'].value = id;
         form.elements['status'].value = complaint.status;
         form.elements['priority'].value = complaint.priority || 'Medium';
         form.elements['assigned_to'].value = complaint.assigned_to || '';
         form.elements['remarks'].value = complaint.remarks || '';
 
+        // Show complaint info in modal header
+        const modalHeader = document.querySelector('#edit-modal .modal-header h3');
+        if (modalHeader) {
+            modalHeader.textContent = `Update Complaint #${String(id).padStart(4,'0')} — ${complaint.resident_name || complaint.flat_number}`;
+        }
+
         document.getElementById('edit-modal').classList.remove('hidden');
+
+        // Load complaint history
+        loadComplaintHistory(id);
     } catch (error) {
         showToast('Failed to load complaint details', 'error');
+    }
+}
+
+async function loadComplaintHistory(id) {
+    const historyList = document.getElementById('complaint-history-list');
+    if (!historyList) return;
+
+    historyList.innerHTML = '<p class="history-loading">Loading...</p>';
+
+    try {
+        const history = await fetchAPI(`/complaints/${id}/history`);
+
+        if (history.length === 0) {
+            historyList.innerHTML = '<p class="history-empty"><i class="fas fa-info-circle"></i> No changes recorded yet</p>';
+            return;
+        }
+
+        const fieldLabels = {
+            status: 'Status',
+            priority: 'Priority',
+            assigned_to: 'Assigned To',
+            remarks: 'Remarks'
+        };
+
+        historyList.innerHTML = history.map(h => {
+            const date = new Date(h.changed_at);
+            const dateStr = date.toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            const fieldLabel = fieldLabels[h.field_changed] || h.field_changed;
+
+            return `
+                <div class="history-item">
+                    <div class="history-icon">
+                        <i class="fas fa-circle"></i>
+                    </div>
+                    <div class="history-content">
+                        <div class="history-meta">
+                            <strong>${h.changed_by_name || 'Unknown'}</strong>
+                            <span class="history-time">${dateStr}</span>
+                        </div>
+                        <div class="history-change">
+                            Changed <em>${fieldLabel}</em> from
+                            <span class="history-old">${escapeHtml(h.old_value || '—')}</span>
+                            to
+                            <span class="history-new">${escapeHtml(h.new_value || '—')}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    } catch (error) {
+        historyList.innerHTML = '<p class="history-empty">Could not load history</p>';
     }
 }
 
@@ -1171,6 +1304,37 @@ document.addEventListener('change', function(e) {
         updateSelectedCount();
     }
 });
+
+// ============ BULK STATUS UPDATE ============
+async function bulkUpdateStatus() {
+    const selectedIds = Array.from(document.querySelectorAll('.complaint-checkbox:checked'))
+        .map(cb => parseInt(cb.value));
+    const status = document.getElementById('bulk-status-select').value;
+
+    if (selectedIds.length === 0) {
+        showToast('Please select at least one complaint', 'warning');
+        return;
+    }
+    if (!status) {
+        showToast('Please choose a status first', 'warning');
+        return;
+    }
+
+    if (!confirm(`Change status of ${selectedIds.length} complaint(s) to "${status}"?`)) return;
+
+    try {
+        const result = await fetchAPI('/complaints/bulk-status', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids: selectedIds, status })
+        });
+        showToast(result.message || 'Updated successfully', 'success');
+        document.getElementById('bulk-status-select').value = '';
+        applyFilters(currentPage); // refresh current page
+    } catch (error) {
+        console.error('Bulk update failed');
+    }
+}
 
 async function printSelectedComplaints() {
     const selectedIds = Array.from(document.querySelectorAll('.complaint-checkbox:checked'))
@@ -1285,17 +1449,17 @@ function generateBatchPrintHTML(complaints) {
         }
         .slip-header-compact {
             text-align: center;
-            border-bottom: 1px solid #4f46e5;
+            border-bottom: 1px solid #C97F1B;
             padding-bottom: 5px;
             margin-bottom: 6px;
         }
         .slip-header-compact h2 {
-            color: #4f46e5;
+            color: #C97F1B;
             font-size: 11px;
             margin-top: 3px;
         }
         .slip-id-compact {
-            background: #4f46e5;
+            background: #C97F1B;
             color: white;
             display: inline-block;
             padding: 2px 8px;
@@ -1335,7 +1499,7 @@ function generateBatchPrintHTML(complaints) {
             padding: 5px;
             border-radius: 3px;
             margin-top: 5px;
-            border-left: 2px solid #4f46e5;
+            border-left: 2px solid #C97F1B;
         }
         .description-box-compact p {
             font-size: 8px;
@@ -1347,14 +1511,14 @@ function generateBatchPrintHTML(complaints) {
             width: 200px;
             margin: 20px auto;
             padding: 10px;
-            background: #4f46e5;
+            background: #C97F1B;
             color: white;
             border: none;
             border-radius: 6px;
             font-size: 14px;
             cursor: pointer;
         }
-        .print-btn:hover { background: #4338ca; }
+        .print-btn:hover { background: #A8690F; }
     </style>
 </head>
 <body>
@@ -1514,12 +1678,12 @@ async function printComplaintSlip(id) {
         }
         .slip-header {
             text-align: center;
-            border-bottom: 1.5px solid #4f46e5;
+            border-bottom: 1.5px solid #C97F1B;
             padding-bottom: 8px;
             margin-bottom: 10px;
         }
         .slip-header h2 {
-            color: #4f46e5;
+            color: #C97F1B;
             font-size: 14px;
             margin-bottom: 3px;
         }
@@ -1528,7 +1692,7 @@ async function printComplaintSlip(id) {
             font-size: 9px;
         }
         .slip-id {
-            background: #4f46e5;
+            background: #C97F1B;
             color: white;
             display: inline-block;
             padding: 3px 10px;
@@ -1569,7 +1733,7 @@ async function printComplaintSlip(id) {
             padding: 8px;
             border-radius: 4px;
             margin-top: 8px;
-            border-left: 2px solid #4f46e5;
+            border-left: 2px solid #C97F1B;
         }
         .description-box h4 {
             font-size: 9px;
@@ -1596,14 +1760,14 @@ async function printComplaintSlip(id) {
             width: 200px;
             margin: 15px auto;
             padding: 10px;
-            background: #4f46e5;
+            background: #C97F1B;
             color: white;
             border: none;
             border-radius: 6px;
             font-size: 14px;
             cursor: pointer;
         }
-        .print-btn:hover { background: #4338ca; }
+        .print-btn:hover { background: #A8690F; }
     </style>
 </head>
 <body>
@@ -1697,10 +1861,10 @@ async function printSingleSlip(id) {
         body { font-family: 'Segoe UI', Arial, sans-serif; background: white; padding: 20px; }
         .slip-wrapper { max-width: 400px; margin: 0 auto; }
         .slip-container { background: white; border: 2px solid #333; padding: 25px; border-radius: 8px; }
-        .slip-header { text-align: center; border-bottom: 2px solid #4f46e5; padding-bottom: 15px; margin-bottom: 20px; }
-        .slip-header h2 { color: #4f46e5; font-size: 20px; margin-bottom: 5px; }
+        .slip-header { text-align: center; border-bottom: 2px solid #C97F1B; padding-bottom: 15px; margin-bottom: 20px; }
+        .slip-header h2 { color: #C97F1B; font-size: 20px; margin-bottom: 5px; }
         .slip-header p { color: #666; font-size: 12px; }
-        .slip-id { background: #4f46e5; color: white; display: inline-block; padding: 5px 15px; border-radius: 20px; font-size: 14px; font-weight: bold; margin-bottom: 15px; }
+        .slip-id { background: #C97F1B; color: white; display: inline-block; padding: 5px 15px; border-radius: 20px; font-size: 14px; font-weight: bold; margin-bottom: 15px; }
         .info-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed #ddd; }
         .info-label { font-weight: 600; color: #555; font-size: 13px; }
         .info-value { color: #333; font-size: 13px; text-align: right; max-width: 60%; }
@@ -1708,12 +1872,12 @@ async function printSingleSlip(id) {
         .status-pending { background: #fef3c7; color: #92400e; }
         .status-in-progress { background: #dbeafe; color: #1e40af; }
         .status-completed { background: #d1fae5; color: #065f46; }
-        .description-box { background: #f8fafc; padding: 12px; border-radius: 6px; margin-top: 15px; border-left: 3px solid #4f46e5; }
+        .description-box { background: #f8fafc; padding: 12px; border-radius: 6px; margin-top: 15px; border-left: 3px solid #C97F1B; }
         .description-box h4 { font-size: 12px; color: #666; margin-bottom: 8px; }
         .description-box p { font-size: 13px; color: #333; line-height: 1.5; }
         .footer { margin-top: 25px; padding-top: 15px; border-top: 2px solid #e5e7eb; text-align: center; font-size: 11px; color: #999; }
-        .print-btn { display: block; width: 200px; margin: 20px auto; padding: 12px; background: #4f46e5; color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; }
-        .print-btn:hover { background: #4338ca; }
+        .print-btn { display: block; width: 200px; margin: 20px auto; padding: 12px; background: #C97F1B; color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; }
+        .print-btn:hover { background: #A8690F; }
     </style>
 </head>
 <body>
@@ -1873,6 +2037,71 @@ function exportCSV() {
     link.click();
 
     showToast('CSV exported successfully!', 'success');
+}
+
+function exportExcel() {
+    if (!currentReportData || !currentReportData.complaints.length) {
+        showToast('No data to export', 'warning');
+        return;
+    }
+
+    if (typeof XLSX === 'undefined') {
+        showToast('Excel library not loaded. Please refresh and try again.', 'error');
+        return;
+    }
+
+    const complaints = currentReportData.complaints;
+    const reportTitle = document.getElementById('report-title')?.textContent || 'Complaints Report';
+
+    // Build worksheet data
+    const wsData = [
+        ['Colony Complaints Management System'],
+        [reportTitle],
+        [`Generated: ${new Date().toLocaleString('en-PK')}`],
+        [], // blank row
+        ['#', 'Date', 'Resident Name', 'House/Qtr No.', 'Contact', 'Trade', 'Description', 'Status', 'Priority', 'Assigned To', 'Completed Date', 'Remarks']
+    ];
+
+    complaints.forEach(c => {
+        wsData.push([
+            c.id,
+            c.date,
+            c.resident_name || '',
+            c.flat_number || '',
+            c.contact_number || '',
+            c.trade_type || '',
+            c.complaint_description || '',
+            c.status || '',
+            c.priority || 'Medium',
+            c.assigned_to || '',
+            c.completed_date || '',
+            c.remarks || ''
+        ]);
+    });
+
+    // Summary section
+    if (currentReportData.summary && currentReportData.summary.length > 0) {
+        wsData.push([], ['Summary by Trade & Status'], ['Trade', 'Status', 'Count']);
+        currentReportData.summary.forEach(s => {
+            wsData.push([s.trade_type, s.status, s.count]);
+        });
+    }
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+    // Column widths
+    ws['!cols'] = [
+        { wch: 6 }, { wch: 12 }, { wch: 20 }, { wch: 14 }, { wch: 14 },
+        { wch: 14 }, { wch: 40 }, { wch: 12 }, { wch: 10 }, { wch: 18 },
+        { wch: 14 }, { wch: 25 }
+    ];
+
+    XLSX.utils.book_append_sheet(wb, ws, 'Complaints');
+
+    const filename = `complaints-${new Date().toISOString().split('T')[0]}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    showToast(`Excel file exported: ${filename}`, 'success');
 }
 
 // ============ UTILITIES ============
@@ -2418,6 +2647,12 @@ async function changePassword(event) {
 
 // ============ SYNC & OFFLINE/ONLINE FUNCTIONALITY ============
 
+// Cloud sync (Firebase) is DISABLED by default for privacy/security reasons:
+// resident data should not go to the cloud without proper Firebase Auth + rules.
+// Local SQLite backups (server-side) already protect the data.
+// To re-enable cloud sync in future: set this to true.
+const CLOUD_SYNC_ENABLED = false;
+
 let isOnline = navigator.onLine;
 let isSyncing = false;
 let syncToastTimeout = null;
@@ -2426,6 +2661,10 @@ let firestoreDb = null;
 
 // Initialize Firebase when modules are loaded
 async function initializeFirebase() {
+    if (!CLOUD_SYNC_ENABLED) {
+        console.log('Cloud sync disabled — using local backups only.');
+        return;
+    }
     try {
         // Wait for Firebase modules to load
         if (!window.firebaseModules) {
@@ -2485,6 +2724,9 @@ function updateOnlineStatus() {
 
 // Manual sync button handler
 async function manualSync() {
+    if (!CLOUD_SYNC_ENABLED) {
+        return;
+    }
     if (isSyncing || !isOnline) {
         return;
     }
@@ -2528,18 +2770,6 @@ async function manualSync() {
                 console.error('Error syncing complaint:', complaint.id, err);
             }
         }
-                        username: user.username,
-                        full_name: user.full_name,
-                        role: user.role,
-                        is_active: user.is_active,
-                        syncedAt: serverTimestamp()
-                    });
-                }
-                syncedUsers++;
-            } catch (err) {
-                console.error('Error syncing user:', user.id, err);
-            }
-        }
 
         // Success
         syncBtn.classList.remove('syncing');
@@ -2548,7 +2778,7 @@ async function manualSync() {
 
         showSyncToast(
             'Sync Complete!',
-            `Synced ${syncedComplaints} complaints and ${syncedUsers} users`,
+            `Synced ${syncedComplaints} complaints`,
             'success'
         );
 
@@ -2650,12 +2880,19 @@ window.addEventListener('offline', handleOffline);
 
 // Initialize when page loads
 window.addEventListener('load', () => {
-    updateOnlineStatus();
-
-    // Initialize Firebase after a short delay
-    setTimeout(() => {
-        initializeFirebase();
-    }, 2000);
+    if (CLOUD_SYNC_ENABLED) {
+        updateOnlineStatus();
+        // Initialize Firebase after a short delay
+        setTimeout(() => {
+            initializeFirebase();
+        }, 2000);
+    } else {
+        // Cloud sync off — hide sync button and online/offline indicator
+        const syncBtn = document.getElementById('sync-btn');
+        const onlineStatus = document.getElementById('online-status');
+        if (syncBtn) syncBtn.style.display = 'none';
+        if (onlineStatus) onlineStatus.style.display = 'none';
+    }
 });
 
 console.log('Sync functionality loaded');
@@ -3099,3 +3336,4 @@ window.addEventListener('load', () => {
 });
 
 console.log('Push notifications loaded');
+// App version 1.3.0 — cloud sync disabled, backend hardened
